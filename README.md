@@ -66,6 +66,9 @@ scripts/build.sh left            # or: right, reset
 
 ## Flash by hand
 
+**Flash mode without the reset button:** hold **Enter** (Function layer) and tap the **top-left outer key** (left half)
+or **O** (right half). Each half reboots into its `NICENANO` USB drive. Otherwise double-tap reset quickly.
+
 Double-tap reset on a half, then copy `firmware/corne_left-nice_nano_v2-zmk.uf2` to the left half's
 `NICENANO` drive and `corne_right-…` to the right. Flash both halves the first time. If the halves
 won't pair, flash `settings_reset` to both, then the real firmware again.

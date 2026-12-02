@@ -150,10 +150,10 @@
         Function {
             display-name = "Function";
             bindings = <
-&trans  &kp F10  &kp F7  &kp F8  &kp F9  &kp PRINTSCREEN         &bt BT_CLR  &bt BT_NXT      &studio_unlock  &bootloader   &sys_reset  &trans
-&trans  &kp F11  &kp F4  &kp F5  &kp F6  &kp LS(LG(NUMBER_4))    &none       &kp LEFT_SHIFT  &kp LCTRL       &kp LEFT_ALT  &kp LWIN    &trans
-&trans  &kp F12  &kp F1  &kp F2  &kp F3  &kp LS(LG(A))           &none       &none           &none           &none         &kp DEL     &trans
-                         &none   &trans  &none                   &none       &none           &none
+&bootloader  &kp F10  &kp F7  &kp F8  &kp F9  &kp PRINTSCREEN         &bt BT_CLR  &bt BT_NXT      &studio_unlock  &bootloader   &sys_reset  &trans
+&trans       &kp F11  &kp F4  &kp F5  &kp F6  &kp LS(LG(NUMBER_4))    &none       &kp LEFT_SHIFT  &kp LCTRL       &kp LEFT_ALT  &kp LWIN    &trans
+&trans       &kp F12  &kp F1  &kp F2  &kp F3  &kp LS(LG(A))           &none       &none           &none           &none         &kp DEL     &trans
+                              &none   &trans  &none                   &none       &none           &none
             >;
         };
 
