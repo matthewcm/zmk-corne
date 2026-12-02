@@ -389,7 +389,7 @@ export function initArt({ api, setStatus }) {
       b.onclick = () => { selected = 0; setAddr(g.addr); };
       rl.appendChild(b);
     }
-    $("#fw-info").textContent = `flash 0x${base.toString(16)}–0x${(base + flash.length).toString(16)} · ${regions.length} bitmap-like regions`;
+    $("#fw-info").textContent = `flash 0x${base.toString(16)}–0x${(base + flash.length).toString(16)} · ${regions.length} data regions (fonts, tables or images — not necessarily art)`;
     setAddr(regions[0]?.addr ?? 0x26000);
   }
   $("#fw-backup").onchange = (e) => openBackup(e.target.value);
