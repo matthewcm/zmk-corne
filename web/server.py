@@ -25,6 +25,7 @@ import keymap_io  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 KEYMAP = ROOT / "config" / "corne.keymap"
 FIRMWARE = ROOT / "firmware"
+BACKUPS = ROOT / "backups"
 STATIC = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", 8737))
 
@@ -168,17 +169,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "unknown firmware file"}, 400)
             if drive not in [d["path"] for d in uf2_drives()]:
                 return self._json({"error": "drive is not a mounted UF2 bootloader"}, 400)
+            # Always keep a copy of what's on the board before overwriting it.
+            current = Path(drive) / "CURRENT.UF2"
+            if current.exists():
+                BACKUPS.mkdir(exist_ok=True)
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                try:
+                    shutil.copyfile(current, BACKUPS / f"before-{src.stem}-{stamp}.uf2")
+                except OSError as e:
+                    return self._json({"error": f"couldn't back up the board's current firmware ({e.strerror}); not flashing"}, 500)
             try:
                 shutil.copyfile(src, Path(drive) / src.name)
             except OSError as e:
-                # The bootloader reboots as soon as the image lands, which macOS
-                # reports as EIO. If the drive unmounts shortly after, it flashed.
-                for _ in range(20):
-                    if not Path(drive).exists():
-                        break
-                    time.sleep(0.25)
-                else:
-                    return self._json({"error": f"copy failed: {e}"}, 500)
+                # Don't guess: an interrupted copy can leave the old firmware in place
+                # (seen on the right half, 2026-12-02). Report it and let the user retry.
+                return self._json({"error": f"copy was interrupted ({e.strerror}) — the board may NOT be flashed. "
+                                            "Put it back in flash mode and try again."}, 500)
             self._json({"ok": True})
         elif self.path == "/api/git/push":
             msg = (self._body().get("message") or "keymap: update").strip()
