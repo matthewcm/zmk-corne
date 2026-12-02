@@ -50,6 +50,22 @@ Notes:
 - `web/vendor/zmk-studio.js` is ZMK's `@zmkfirmware/zmk-studio-ts-client` bundled with esbuild; rebuild
   with `cd web/client && npm i --ignore-scripts && npm run bundle`.
 
+### OLED art
+
+The **OLED art** tab (or `http://127.0.0.1:8737/#art`):
+
+- **Editor** — 128×32 by default (any size up to 256×256): pen, eraser (or right-click / Alt), line,
+  rectangle, filled rectangle, bucket fill, undo/redo (⌘Z / ⇧⌘Z), invert, flip, shift; live previews at
+  actual size and 2×. Keys: P E L R F.
+- **Import** any image: scaled to fit, with threshold, dither and invert.
+- **Save to repo** writes `art/<name>.png`; **Download PNG**; **Export C array** in SSD1306 page layout or
+  row-major (LVGL) for firmware.
+- **Gallery** of `art/*.png` — click one to edit it.
+- **Firmware viewer** — browse a flash backup in `backups/` as images (address, width, height, layout,
+  bits per pixel), jump to the regions that look like bitmaps, click a frame and **Open in editor**.
+
+Flashing from the page first saves the board's `CURRENT.UF2` to `backups/` (git-ignored).
+
 ## GitHub Actions
 
 Every push runs `.github/workflows/build.yml` (ZMK's reusable `build-user-config` workflow) over the

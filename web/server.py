@@ -10,7 +10,9 @@ import glob
 import json
 import os
 import re
+import base64
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -26,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 KEYMAP = ROOT / "config" / "corne.keymap"
 FIRMWARE = ROOT / "firmware"
 BACKUPS = ROOT / "backups"
+ART = ROOT / "art"
+NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 STATIC = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", 8737))
 
@@ -53,6 +57,23 @@ def uf2_drives():
                 board = None
             drives.append({"path": r, "board": board.group(1).strip() if board else ""})
     return drives
+
+
+def uf2_to_flash(data):
+    """Decode a UF2 file (e.g. a CURRENT.UF2 backup) into (base address, contiguous flash bytes)."""
+    blocks = {}
+    for i in range(0, len(data) - 511, 512):
+        m0, m1, _flags, addr, size = struct.unpack_from("<IIIII", data, i)
+        if m0 == 0x0A324655 and m1 == 0x9E5D5157 and size <= 476:
+            blocks[addr] = data[i + 32:i + 32 + size]
+    if not blocks:
+        raise ValueError("not a UF2 file")
+    lo = min(blocks)
+    hi = max(a + len(v) for a, v in blocks.items())
+    flash = bytearray(b"\xff" * (hi - lo))
+    for a, v in blocks.items():
+        flash[a - lo:a - lo + len(v)] = v
+    return lo, bytes(flash)
 
 
 def run_build(targets):
@@ -99,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         static = {"/": "index.html", "/index.html": "index.html", "/device.js": "device.js",
-                  "/vendor/zmk-studio.js": "vendor/zmk-studio.js"}
+                  "/art.js": "art.js", "/vendor/zmk-studio.js": "vendor/zmk-studio.js"}
         if self.path in static:
             name = static[self.path]
             body = (STATIC / name).read_bytes()
@@ -129,6 +150,41 @@ class Handler(BaseHTTPRequestHandler):
             _, status = git("status", "--short")
             _, remote = git("remote", "get-url", "origin")
             self._json({"status": status, "remote": remote if "fatal" not in remote else ""})
+        elif self.path == "/api/backups":
+            files = sorted(BACKUPS.glob("*.uf2"), key=lambda p: p.stat().st_mtime, reverse=True) if BACKUPS.exists() else []
+            self._json([{"name": p.name, "size": p.stat().st_size,
+                         "modified": time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))} for p in files])
+        elif self.path.startswith("/api/backups/") and self.path.endswith("/flash"):
+            name = self.path[len("/api/backups/"):-len("/flash")]
+            f = BACKUPS / Path(name).name
+            if not f.name.endswith(".uf2") or not f.exists():
+                return self._json({"error": "not found"}, 404)
+            try:
+                base, flash = uf2_to_flash(f.read_bytes())
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("X-Flash-Base", hex(base))
+            self.send_header("Content-Length", str(len(flash)))
+            self.end_headers()
+            self.wfile.write(flash)
+        elif self.path == "/api/art":
+            files = sorted(ART.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True) if ART.exists() else []
+            self._json([{"name": p.stem, "modified": time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))}
+                        for p in files])
+        elif self.path.startswith("/art/"):
+            name = Path(self.path.split("?")[0]).stem
+            f = ART / f"{name}.png"
+            if not NAME_RE.fullmatch(name) or not f.exists():
+                return self._json({"error": "not found"}, 404)
+            data = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         elif self.path.startswith("/firmware/"):
             name = Path(self.path).name
             f = FIRMWARE / name
@@ -185,6 +241,20 @@ class Handler(BaseHTTPRequestHandler):
                 # (seen on the right half, 2026-12-02). Report it and let the user retry.
                 return self._json({"error": f"copy was interrupted ({e.strerror}) — the board may NOT be flashed. "
                                             "Put it back in flash mode and try again."}, 500)
+            self._json({"ok": True})
+        elif self.path == "/api/art":
+            req = self._body()
+            name = req.get("name", "")
+            if not NAME_RE.fullmatch(name):
+                return self._json({"error": "name: letters, digits, - and _ only (max 40)"}, 400)
+            m = re.fullmatch(r"data:image/png;base64,([A-Za-z0-9+/=]+)", req.get("png", ""))
+            if not m:
+                return self._json({"error": "expected a PNG data URL"}, 400)
+            png = base64.b64decode(m.group(1))
+            if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > 2_000_000:
+                return self._json({"error": "not a PNG"}, 400)
+            ART.mkdir(exist_ok=True)
+            (ART / f"{name}.png").write_bytes(png)
             self._json({"ok": True})
         elif self.path == "/api/git/push":
             msg = (self._body().get("message") or "keymap: update").strip()

@@ -37,6 +37,7 @@
   input, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px; }
   @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  main[hidden] { display: none; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
   .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -89,12 +90,45 @@
   .dev-state.on .dot { background: var(--ok); }
   .dev-state.locked .dot { background: var(--combo); }
   .banner { background: var(--combo-soft); border: 1px solid var(--combo); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+  :root { --oled-on: #cfe8ff; --oled-off: #05070a; --oled-grid: #1b2330; }
+  .views { display: flex; gap: 0; }
+  .views button { border-radius: 0; } .views button:first-child { border-radius: 6px 0 0 6px; }
+  .views button:last-child { border-radius: 0 6px 6px 0; }
+  .views button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  #art-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
+  #art-view[hidden] { display: none; }
+  .art-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  @media (max-width: 1000px) { .art-top { grid-template-columns: 1fr; } }
+  .pix { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .canvas-wrap { overflow: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--oled-off); }
+  #art-canvas { cursor: crosshair; touch-action: none; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+  .toolbar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  .toolbar button.active { background: var(--accent-soft); border-color: var(--accent); }
+  .previews { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+  .previews figure { margin: 0; } .previews figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .previews canvas { border: 6px solid #111; border-radius: 4px; }
+  #art-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  #art-gallery > .hint { grid-column: 1 / -1; }
+  #art-import { max-width: 100%; }
+  .art-card { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 8px; text-align: left; }
+  .art-card img { width: 100%; image-rendering: pixelated; background: #000; border-radius: 3px; }
+  .art-card small { color: var(--muted); font-size: 11px; }
+  #fw-regions { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  #fw-regions button { font: 11px ui-monospace, monospace; padding: 3px 8px; }
+  .fw-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .fw-controls label { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .fw-controls input[type=number] { width: 70px; } #fw-addr { width: 100px; font-family: ui-monospace, monospace; }
+  #fw-canvas { max-width: 100%; }
+  textarea#art-c { width: 100%; height: 160px; font: 11px ui-monospace, monospace; background: var(--bg); color: var(--ink);
+                   border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 8px; }
   .err-list { color: var(--err); font-size: 13px; margin: 6px 0 0; padding-left: 18px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Corne Studio</h1>
+  <div class="views"><button data-view="keymap" class="active">Keymap</button><button data-view="art">OLED art</button></div>
   <button id="save" class="primary" title="Write config/corne.keymap">Save keymap</button>
   <button id="revert">Revert</button>
   <span id="status"></span>
@@ -102,7 +136,7 @@
   <button id="push" title="git commit config/ + push → GitHub Actions builds firmware">Commit &amp; push</button>
 </header>
 
-<main>
+<main id="keymap-view">
   <section class="panel">
     <div class="mode">
       <button data-mode="layers" class="active">Layers</button>
@@ -157,6 +191,94 @@
   </aside>
 </main>
 
+
+<section id="art-view" hidden>
+  <div class="art-top">
+    <section class="panel" id="art-editor-panel">
+      <h2>Editor <span class="hint" id="art-size"></span> <span class="hint" id="art-pos"></span></h2>
+      <div class="toolbar">
+        <button data-tool="pen" class="active" title="Pen (P) — right-click or Alt erases">✏️ Pen</button>
+        <button data-tool="eraser" title="Eraser (E)">Eraser</button>
+        <button data-tool="line" title="Line (L)">Line</button>
+        <button data-tool="rect" title="Rectangle (R)">Rect</button>
+        <button data-tool="rect-fill" title="Filled rectangle">Fill rect</button>
+        <button data-tool="fill" title="Flood fill (F)">Bucket</button>
+        <span class="sep"></span>
+        <button id="art-undo" title="Undo (⌘Z)">Undo</button><button id="art-redo" title="Redo (⇧⌘Z)">Redo</button>
+        <span class="sep"></span>
+        <button id="art-invert">Invert</button><button id="art-flip-h">Flip ↔</button><button id="art-flip-v">Flip ↕</button>
+        <button id="art-left" title="Shift left">←</button><button id="art-right" title="Shift right">→</button>
+        <button id="art-up" title="Shift up">↑</button><button id="art-down" title="Shift down">↓</button>
+        <button id="art-clear">Clear</button>
+      </div>
+      <div class="canvas-wrap"><canvas id="art-canvas" class="pix"></canvas></div>
+      <div class="toolbar" style="margin-top:10px">
+        <label class="hint">Zoom <input type="range" id="art-zoom" min="2" max="16" value="7"></label>
+        <label class="hint"><input type="checkbox" id="art-grid" checked> grid</label>
+        <span class="sep"></span>
+        <label class="hint">Size <input type="number" id="art-w" value="128" min="1" max="256" style="width:60px"> ×
+          <input type="number" id="art-h" value="32" min="1" max="256" style="width:60px"></label>
+        <button id="art-resize">Resize</button>
+      </div>
+      <div class="previews">
+        <figure><canvas id="art-preview-1" class="pix"></canvas><figcaption>actual size</figcaption></figure>
+        <figure><canvas id="art-preview-2" class="pix"></canvas><figcaption>2×</figcaption></figure>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h2>Import image</h2>
+        <input type="file" id="art-import" accept="image/*">
+        <div id="art-import-opts" hidden>
+          <div class="row"><label>Threshold</label><input type="range" id="art-threshold" min="1" max="254" value="128"></div>
+          <div class="row"><label>Fit</label><select id="art-fit"><option value="contain">fit inside</option><option value="stretch">stretch</option></select></div>
+          <div class="row"><label><input type="checkbox" id="art-dither"> dither</label><label><input type="checkbox" id="art-import-invert"> invert</label></div>
+        </div>
+        <p class="hint">PNG/JPG/GIF, scaled to the canvas size. White = lit pixel.</p>
+      </section>
+      <section class="panel">
+        <h2>Save &amp; export</h2>
+        <div class="row"><label>Name</label><input type="text" id="art-name" value="oled_art" spellcheck="false"></div>
+        <div class="row"><button id="art-save" class="primary" title="Save as art/&lt;name&gt;.png in the repo">Save to repo</button>
+          <button id="art-export-png">Download PNG</button></div>
+        <div class="row"><button id="art-export-c">Export C array</button>
+          <select id="art-c-layout"><option value="pages">SSD1306 pages</option><option value="rows">row-major (LVGL)</option></select></div>
+        <textarea id="art-c" hidden spellcheck="false" readonly></textarea>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <h2>Gallery <span class="hint">art/*.png — click to edit</span></h2>
+    <div id="art-gallery"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Firmware viewer <span class="hint" id="fw-info"></span></h2>
+    <p class="hint">Browse a flash backup as images to find artwork. Try the bitmap-like regions, then nudge the address,
+      size and layout until a picture snaps into place. Click a frame, then <b>Open in editor</b>.</p>
+    <div class="fw-controls">
+      <label>Backup <select id="fw-backup"></select></label>
+      <label>Address <input type="text" id="fw-addr" value="0x26000" spellcheck="false"></label>
+      <label>W <input type="number" id="fw-w" value="128" min="1" max="512"></label>
+      <label>H <input type="number" id="fw-h" value="32" min="1" max="512"></label>
+      <label>Layout <select id="fw-layout"><option value="pages">SSD1306 pages</option><option value="row-msb">row-major MSB</option><option value="row-lsb">row-major LSB</option></select></label>
+      <label>Bits/px <select id="fw-bpp"><option>1</option><option>2</option><option>4</option><option>8</option></select></label>
+      <label>Frames <input type="number" id="fw-count" value="12" min="1" max="64"></label>
+      <label>Zoom <select id="fw-zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <span class="hint" id="fw-frame-size"></span>
+    </div>
+    <div class="fw-controls" style="margin-top:8px">
+      <button id="fw-b-page">⏮ page</button><button id="fw-b-frame">◀ frame</button><button id="fw-b-row">◀ row</button><button id="fw-b-1">◀ 1 byte</button>
+      <button id="fw-f-1">1 byte ▶</button><button id="fw-f-row">row ▶</button><button id="fw-f-frame">frame ▶</button><button id="fw-f-page">page ⏭</button>
+      <button id="fw-open" class="primary">Open in editor</button>
+    </div>
+    <div id="fw-regions"></div>
+    <canvas id="fw-canvas" class="pix"></canvas>
+  </section>
+</section>
+
 <datalist id="dl-keys"></datalist>
 <datalist id="dl-layers"></datalist>
 <datalist id="dl-bt"><option>BT_CLR</option><option>BT_CLR_ALL</option><option>BT_NXT</option><option>BT_PRV</option><option>BT_SEL 0</option><option>BT_SEL 1</option><option>BT_SEL 2</option><option>BT_DISC 0</option></datalist>
@@ -176,6 +298,7 @@
 </script>
 <script type="module">
 import { Codec, Keyboard } from "/device.js";
+import { initArt } from "/art.js";
 
 // ---- Corne 3x6+3 physical layout (key units; position index = array index) ----
 const U = 64;
@@ -598,6 +721,18 @@ $("#dev-discard").onclick = () => {
   if (confirm("Revert the keyboard to its last saved keymap?")) kb.discard().then(syncDevice).catch(devError);
 };
 renderDevice();
+
+const art = initArt({ api, setStatus });
+document.querySelectorAll(".views button").forEach((b) => (b.onclick = () => {
+  const view = b.dataset.view;
+  document.querySelectorAll(".views button").forEach((x) => x.classList.toggle("active", x === b));
+  $("#keymap-view").hidden = view !== "keymap";
+  $("#art-view").hidden = view !== "art";
+  ["#save", "#revert", "#push"].forEach((s) => ($(s).hidden = view !== "keymap"));
+  if (view === "art") art.shown();
+  history.replaceState(null, "", view === "art" ? "#art" : location.pathname);
+}));
+if (location.hash === "#art") document.querySelector('.views button[data-view="art"]').click();
 
 $("#save").onclick = save;
 $("#revert").onclick = () => { if (!dirty() || confirm("Discard unsaved changes?")) load(); };
