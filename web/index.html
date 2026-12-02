@@ -541,6 +541,7 @@ if (!("serial" in navigator)) {
 
 $("#dev-connect").onclick = async () => {
   if (kb?.conn) { await kb.disconnect(); return; }
+  if (kb) { await kb.disconnect().catch(() => {}); kb = null; }  // tidy a dropped session before reconnecting
   try {
     const tables = await api("/api/codec");
     kb = new Keyboard(new Codec(tables, JSON.stringify(data.layers)));

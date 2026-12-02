@@ -3,7 +3,10 @@
 // The keyboard speaks (behaviorId, param1, param2) integers; the editor speaks keymap
 // text (`&lt 1 SPACE`). /api/codec gives the tables (compiled from ZMK's headers) to
 // translate between the two.
-import { create_rpc_connection, call_rpc } from "/vendor/zmk-studio.js";
+import { create_rpc_connection } from "/vendor/zmk-studio.js";
+
+const RPC_TIMEOUT_MS = 4000;
+const timeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 
 const LOCKED = 0;
 const META_ERRORS = ["generic error", "keyboard is locked — press the Studio Unlock key", "RPC not supported by firmware",
@@ -142,6 +145,8 @@ export class Keyboard extends EventTarget {
     // writable while the RPC pipes still hold it ("Cannot close a locked stream").
     // Aborting `stop` tears the pipes down first, which releases the locks; then we close.
     this.port = await navigator.serial.requestPort({});
+    // a previous session may have left this same port object open
+    if (this.port.readable || this.port.writable) { try { await this.port.close(); } catch { /* still locked */ } }
     try {
       await this.port.open({ baudRate: 12500 });
     } catch (e) {
@@ -149,6 +154,7 @@ export class Keyboard extends EventTarget {
         ? "couldn't open the port — is another tab or app (zmk.studio, a terminal) using the keyboard?" : e.message);
     }
     this.stop = new AbortController();
+    this.queue = Promise.resolve();
     const usb = this.port.getInfo();
     this.conn = create_rpc_connection({
       label: `${usb.usbVendorId ?? ""}:${usb.usbProductId ?? ""}`,
@@ -205,15 +211,32 @@ export class Keyboard extends EventTarget {
     await this.closePort();
   }
 
-  async rpc(req) {
-    if (!this.conn) throw new Error("keyboard not connected");
+  // One request at a time per connection, each with a timeout. (The client library's call_rpc
+  // uses a page-global mutex that stays held forever if the keyboard drops mid-request, which
+  // made Connect hang until a page refresh.)
+  rpc(req) {
+    const run = () => this.rpcOnce(req);
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+
+  async rpcOnce(req) {
+    const conn = this.conn;
+    if (!conn) throw new Error("keyboard not connected");
+    const requestId = conn.current_request++;
+    const w = conn.request_writable.getWriter();
+    try { await timeout(w.write({ ...req, requestId }), RPC_TIMEOUT_MS, "keyboard didn't accept the request"); }
+    finally { w.releaseLock(); }
+    const r = conn.request_response_readable.getReader();
     let resp;
     try {
-      resp = await call_rpc(this.conn, req);
-    } catch (e) {
-      if (e?.condition !== undefined) throw new Error(META_ERRORS[e.condition] || "RPC error");
-      throw e instanceof Error ? e : new Error(String(e));
-    }
+      for (;;) {
+        const { done, value } = await timeout(r.read(), RPC_TIMEOUT_MS, "keyboard didn't answer — unplugged or rebooting?");
+        if (done) throw new Error("keyboard disconnected");
+        if (value.requestId === requestId) { resp = value; break; }  // drop stale replies to timed-out requests
+      }
+    } finally { r.releaseLock(); }
     if (resp.meta?.simpleError !== undefined) throw new Error(META_ERRORS[resp.meta.simpleError] || "RPC error");
     if (resp.meta?.noResponse) throw new Error("keyboard didn't answer");
     return resp;
