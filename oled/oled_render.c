@@ -10,9 +10,12 @@
 #define CY 16
 #define BOX_LO 9
 #define BOX_HI 23
-/* Gap between the first and second circle, where the battery goes. */
-#define GAP_TOP 30
-#define GAP_BOTTOM 37
+/* Band between the last circle (ends row 99) and "mcm" (starts row 115): the battery replaces the
+ * art's dotted line there. Everything else in the template, incl. the dotted links between the
+ * circles, is left as drawn. */
+#define BATT_CLEAR_TOP 100
+#define BATT_CLEAR_BOTTOM 113
+#define BATT_TOP 104 /* 6 rows: 104-109, centred on the dotted line at row 107 */
 
 static void set_px(corne_oled_frame f, int x, int y, int v) {
     if (x < 0 || y < 0 || x >= CORNE_OLED_W || y >= CORNE_OLED_H) {
@@ -147,8 +150,8 @@ static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s
 }
 
 static void draw_battery(corne_oled_frame f, const struct corne_oled_state *s) {
-    clear_rect(f, 0, GAP_TOP, CORNE_OLED_W - 1, GAP_BOTTOM);
-    const int x0 = 5, x1 = 25, y0 = GAP_TOP + 1, y1 = GAP_TOP + 6;
+    clear_rect(f, 0, BATT_CLEAR_TOP, CORNE_OLED_W - 1, BATT_CLEAR_BOTTOM);
+    const int x0 = 5, x1 = 25, y0 = BATT_TOP, y1 = BATT_TOP + 5;
     for (int x = x0; x <= x1; x++) {
         set_px(f, x, y0, 1);
         set_px(f, x, y1, 1);

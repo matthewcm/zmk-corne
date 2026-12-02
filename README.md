@@ -69,7 +69,7 @@ Flashing from the page first saves the board's `CURRENT.UF2` to `backups/` (git-
 ### The keyboard's OLED screen
 
 Both OLEDs show the art in `art/oled_template.png` (32×128, portrait), with live status drawn over its top
-circle and the gap below it:
+circle and a battery bar in place of the dotted line above "mcm":
 
 - **Left half:** the current layer's icon (your own art on the base layer) and the battery.
 - **Right half:** your art while connected; the Bluetooth logo and device number for 3 s after BT next/prev

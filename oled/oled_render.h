@@ -7,7 +7,7 @@
  *                right half: the art's icon while connected; Bluetooth logo + device number for a
  *                few seconds after switching device; logo + number flashing while pairing;
  *                logo with an X when no paired computer is connected; ? = no news from the left
- *   gap below it battery level, with a bolt while charging (both halves)
+ *   above "mcm"  battery level, with a bolt while charging (both halves), in place of the dotted line
  *   the rest     the art, untouched
  */
 #pragma once
