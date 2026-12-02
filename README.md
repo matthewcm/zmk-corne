@@ -10,7 +10,11 @@ Corne (3x6+3, nice!nano v2, ZMK v0.2) port of the [zmk-skretch](https://github.c
 
 ## Corne Studio (web app)
 
-Visual editor for layers and combos that also builds and flashes:
+**Online (read-only):** https://matthewcm.github.io/zmk-corne/. Browse the layers, combos, OLED screen
+states and art. Live editing over USB (Chrome/Edge, ZMK Studio) works from there too. Saving, building and
+flashing need the local server. `.github/workflows/pages.yml` publishes it with `scripts/build_pages.py`.
+
+**Locally:** visual editor for layers and combos that also builds and flashes:
 
 ```sh
 python3 web/server.py        # → http://127.0.0.1:8737

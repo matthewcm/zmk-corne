@@ -112,6 +112,7 @@
   #art-gallery > .hint, #art-gallery-screen > .hint { grid-column: 1 / -1; }
   #art-gallery-screen { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
   #art-gallery-screen .art-card img { width: 100%; height: 96px; object-fit: contain; image-rendering: pixelated; }
+  .static-note a { color: var(--accent); }
   .combo-globals { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 12px; padding: 6px 10px; }
   .combo-globals legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
   .combo-globals input[type=number] { width: 70px; }
@@ -330,8 +331,8 @@
   });
 </script>
 <script type="module">
-import { Codec, Keyboard } from "/device.js";
-import { initArt } from "/art.js";
+import { Codec, Keyboard } from "./device.js";
+import { initArt } from "./art.js";
 
 // ---- Corne 3x6+3 physical layout (key units; position index = array index) ----
 const U = 64;
@@ -367,7 +368,15 @@ function setStatus(msg, cls = "") { const s = $("#status"); s.textContent = msg;
 const dirty = () => JSON.stringify(data) !== saved;
 function touch() { setStatus(dirty() ? "unsaved changes" : "saved", dirty() ? "" : "ok"); renderErrors([]); }
 
+// On GitHub Pages (scripts/build_pages.py adds <meta name="corne-static">) the page reads snapshots
+// in api/*.json; anything that writes, builds or flashes needs the local server.
+const STATIC = !!document.querySelector('meta[name="corne-static"]');
+const READ_ONLY = "Read-only on GitHub Pages: clone the repo and run python3 web/server.py to save, build and flash";
 async function api(path, opts = {}) {
+  if (STATIC) {
+    if ((opts.method || "GET") !== "GET") throw new Error(READ_ONLY);
+    path = `${path.slice(1)}.json`; // /api/oled/states -> api/oled/states.json
+  }
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { body: j });
@@ -785,6 +794,16 @@ $("#dev-discard").onclick = () => {
 renderDevice();
 
 const art = initArt({ api, setStatus });
+if (STATIC) {
+  for (const id of ["save", "push", "build"]) {
+    const b = document.getElementById(id);
+    if (b) { b.disabled = true; b.title = READ_ONLY; }
+  }
+  const note = document.createElement("span");
+  note.className = "hint static-note";
+  note.innerHTML = `Read-only demo · live-edit a ZMK keyboard over USB (Chrome/Edge) · <a href="https://github.com/matthewcm/zmk-corne">source</a>`;
+  document.querySelector("header .spacer").after(note);
+}
 document.querySelectorAll(".views button").forEach((b) => (b.onclick = () => {
   const view = b.dataset.view;
   document.querySelectorAll(".views button").forEach((x) => x.classList.toggle("active", x === b));

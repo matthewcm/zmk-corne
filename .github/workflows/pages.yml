@@ -1,0 +1,47 @@
+# Publishes Corne Studio (web/) as a read-only page on GitHub Pages - see scripts/build_pages.py.
+# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [web/**, art/**, oled/**, config/corne.keymap, scripts/build_pages.py, scripts/oled_preview.py, scripts/art2c.py, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZMK headers (keycode table)
+        run: |
+          git clone --depth 1 --branch v0.2 --filter=blob:none --sparse https://github.com/zmkfirmware/zmk.git zmk
+          git -C zmk sparse-checkout set app/include
+          git clone --depth 1 --branch v3.5.0+zmk-fixes --filter=blob:none --sparse https://github.com/zmkfirmware/zephyr.git zephyr
+          git -C zephyr sparse-checkout set include/zephyr/dt-bindings include/zephyr/sys
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/build_pages.py _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

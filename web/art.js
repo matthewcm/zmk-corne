@@ -308,7 +308,7 @@ export function initArt({ api, setStatus }) {
     render();
   }
   async function openArt(name, { scroll = true, push = true } = {}) {
-    const img = await loadImage(`/art/${name}.png?${Date.now()}`);
+    const img = await loadImage(`art/${name}.png?${Date.now()}`);
     setBitmap(imageToBitmap(img, img.width, img.height, { fit: "stretch" }), push);
     $("#art-name").value = name;
     fitZoom();
@@ -341,7 +341,7 @@ export function initArt({ api, setStatus }) {
         const card = document.createElement("figure");
         card.className = "state-card";
         card.innerHTML = `<button class="state-img" title="Edit the art this view uses"><img alt=""></button><figcaption></figcaption><div class="uses"></div>`;
-        card.querySelector("img").src = `/oled/previews/${st.png}?${t}`;
+        card.querySelector("img").src = `oled/previews/${st.png}?${t}`;
         card.querySelector("img").alt = st.label;
         card.querySelector("figcaption").textContent = st.label;
         card.querySelector(".state-img").onclick = () => openArt(st.uses[0]);
@@ -378,7 +378,7 @@ export function initArt({ api, setStatus }) {
       card.className = "art-card";
       card.title = `Open ${a.name} in the editor`;
       card.innerHTML = `<img alt=""><span></span><small></small>`;
-      card.querySelector("img").src = `/art/${a.name}.png?${Date.now()}`;
+      card.querySelector("img").src = `art/${a.name}.png?${Date.now()}`;
       card.querySelector("span").textContent = a.name;
       card.querySelector("small").textContent = a.modified;
       card.onclick = () => openArt(a.name);

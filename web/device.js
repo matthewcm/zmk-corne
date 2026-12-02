@@ -3,7 +3,7 @@
 // The keyboard speaks (behaviorId, param1, param2) integers; the editor speaks keymap
 // text (`&lt 1 SPACE`). /api/codec gives the tables (compiled from ZMK's headers) to
 // translate between the two.
-import { create_rpc_connection } from "/vendor/zmk-studio.js";
+import { create_rpc_connection } from "./vendor/zmk-studio.js";
 
 const RPC_TIMEOUT_MS = 4000;
 const timeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
