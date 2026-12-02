@@ -1,6 +1,8 @@
 /.west/
 /zmk/
-/zephyr/
+# local Zephyr checkout (west) - except this repo's own module file
+/zephyr/*
+!/zephyr/module.yml
 /modules/
 /bootloader/
 /tools/

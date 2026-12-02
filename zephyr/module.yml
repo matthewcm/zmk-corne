@@ -1,0 +1,7 @@
+# This repo is also a Zephyr module: the custom OLED status screen in oled/.
+# GitHub Actions (ZMK's build-user-config) and scripts/build.sh load it via ZMK_EXTRA_MODULES.
+build:
+  cmake: oled
+  kconfig: oled/Kconfig
+  settings:
+    dts_root: .

@@ -26,8 +26,10 @@ jobs:
         run: |
           git clone --depth 1 --branch v0.2 --filter=blob:none --sparse https://github.com/zmkfirmware/zmk.git zmk
           git -C zmk sparse-checkout set app/include
-          git clone --depth 1 --branch v3.5.0+zmk-fixes --filter=blob:none --sparse https://github.com/zmkfirmware/zephyr.git zephyr
-          git -C zephyr sparse-checkout set include/zephyr/dt-bindings include/zephyr/sys
+          # zephyr/ already holds this repo's module.yml, so fetch elsewhere and copy the headers in
+          git clone --depth 1 --branch v3.5.0+zmk-fixes --filter=blob:none --sparse https://github.com/zmkfirmware/zephyr.git "$RUNNER_TEMP/zephyr"
+          git -C "$RUNNER_TEMP/zephyr" sparse-checkout set include/zephyr/dt-bindings include/zephyr/sys
+          mkdir -p zephyr && cp -R "$RUNNER_TEMP/zephyr/include" zephyr/
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
