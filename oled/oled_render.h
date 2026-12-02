@@ -3,7 +3,10 @@
  * Pure C (no Zephyr), so scripts/oled_preview.py can run the same code on the host.
  *
  * Portrait layout, 32x128 (the 128x32 panel turned on its side):
- *   top circle   layer icon (left half) / connection icon (right half)
+ *   top circle   left half: layer icon (the art's own icon on the base layer)
+ *                right half: the art's icon while connected; Bluetooth logo + device number for a
+ *                few seconds after switching device; logo + number flashing while pairing;
+ *                logo with an X when no paired computer is connected; ? = no news from the left
  *   gap below it battery level, with a bolt while charging (both halves)
  *   the rest     the art, untouched
  */
@@ -32,6 +35,8 @@ struct corne_oled_state {
     bool battery_known;
     bool charging;
     uint32_t conn;
+    bool conn_switched;     /* right half: device switched in the last few seconds - show which */
+    bool blink_on;          /* right half: blink phase while pairing */
 };
 
 /* Portrait frame: 128 rows of 4 bytes, MSB = leftmost pixel, 1 = lit. */

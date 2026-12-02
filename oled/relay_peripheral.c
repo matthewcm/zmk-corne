@@ -5,12 +5,16 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(corne_oled_rx, CONFIG_ZMK_LOG_LEVEL);
+
 #include "corne_oled.h"
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
 static int oledst_pressed(struct zmk_behavior_binding *binding,
                           struct zmk_behavior_binding_event event) {
+    LOG_DBG("oledst invoked: 0x%04x", binding->param1);
     corne_oled_set_remote_conn(binding->param1);
     return ZMK_BEHAVIOR_OPAQUE;
 }

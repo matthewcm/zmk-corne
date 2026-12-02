@@ -2,7 +2,8 @@
 """Render every OLED screen state with the firmware's own renderer (built for the host) -> oled/preview.png.
 
 Left to right: left half on QWERTY, Symbol, Number, Function (charging), Nav, Media, Mouse;
-right half on USB (charging), BT1 connected, BT2 not connected, BT3 unpaired, unknown (left half not connected).
+right half connected (art), just switched to BT2, pairing BT3 (flash on, flash off), BT2 paired but not
+connected (X), just switched to USB (charging), unknown (no news from the left half).
 """
 import struct
 import subprocess

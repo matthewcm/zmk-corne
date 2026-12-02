@@ -23,6 +23,9 @@
 #include <zmk/events/split_peripheral_status_changed.h>
 #endif
 
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(corne_oled, CONFIG_ZMK_LOG_LEVEL);
+
 #include "corne_oled.h"
 #include "oled_render.h"
 
@@ -80,7 +83,18 @@ static void refresh_state(void) {
 
 /* ---------------------------------------------------------------- right half: relayed state */
 #if !IS_CENTRAL
+#define SWITCH_SHOW_MS 3000
+#define BLINK_MS 500
+
+static uint32_t last_valid_conn; /* to spot a device switch */
+
+static bool pairing(uint32_t c) {
+    return (c & CORNE_CONN_VALID) && CORNE_CONN_TRANSPORT(c) == CORNE_CONN_BLE &&
+           (c & CORNE_CONN_OPEN) && !(c & CORNE_CONN_CONNECTED);
+}
+
 static void stale_cb(struct k_work *work) {
+    LOG_WRN("no connection state from the left half for %d ms", 3 * CONFIG_CORNE_OLED_RELAY_INTERVAL_MS);
     k_mutex_lock(&state_lock, K_FOREVER);
     state.conn = 0; /* no news from the left half: show "?" */
     k_mutex_unlock(&state_lock);
@@ -88,13 +102,52 @@ static void stale_cb(struct k_work *work) {
 }
 static K_WORK_DELAYABLE_DEFINE(stale_work, stale_cb);
 
+static void switch_end_cb(struct k_work *work) {
+    k_mutex_lock(&state_lock, K_FOREVER);
+    state.conn_switched = false;
+    k_mutex_unlock(&state_lock);
+    request_redraw();
+}
+static K_WORK_DELAYABLE_DEFINE(switch_end_work, switch_end_cb);
+
+static void blink_cb(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(blink_work, blink_cb);
+static void blink_cb(struct k_work *work) {
+    k_mutex_lock(&state_lock, K_FOREVER);
+    bool on = pairing(state.conn);
+    state.blink_on = on ? !state.blink_on : false;
+    k_mutex_unlock(&state_lock);
+    request_redraw();
+    if (on) {
+        k_work_schedule(&blink_work, K_MSEC(BLINK_MS));
+    }
+}
+
 void corne_oled_set_remote_conn(uint32_t packed) {
+    LOG_DBG("connection state from the left half: 0x%04x", packed);
     k_mutex_lock(&state_lock, K_FOREVER);
     bool changed = state.conn != packed;
+    /* a different device (transport or profile) than last time: show which for a few seconds */
+    uint32_t which = CORNE_CONN_TRANSPORT(packed) | (CORNE_CONN_PROFILE(packed) << 4);
+    uint32_t was = CORNE_CONN_TRANSPORT(last_valid_conn) | (CORNE_CONN_PROFILE(last_valid_conn) << 4);
+    bool switched = (packed & CORNE_CONN_VALID) && which != was;
+    if (packed & CORNE_CONN_VALID) {
+        last_valid_conn = packed;
+    }
+    if (switched) {
+        state.conn_switched = true;
+    }
     state.conn = packed;
     k_mutex_unlock(&state_lock);
+
     k_work_reschedule(&stale_work, K_MSEC(3 * CONFIG_CORNE_OLED_RELAY_INTERVAL_MS));
-    if (changed) {
+    if (switched) {
+        k_work_reschedule(&switch_end_work, K_MSEC(SWITCH_SHOW_MS));
+    }
+    if (pairing(packed) && !k_work_delayable_is_pending(&blink_work)) {
+        k_work_schedule(&blink_work, K_NO_WAIT);
+    }
+    if (changed || switched) {
         request_redraw();
     }
 }

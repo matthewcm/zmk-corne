@@ -93,6 +93,7 @@ static const char *const icon_bt[] = {
     "..#..", "..##.", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..##.", "..#..",
 };
 
+static const char *const cross[] = {"#...#", ".#.#.", "..#..", ".#.#.", "#...#", ".....", "....."};
 static const char *const bolt[] = {"..#", ".#.", "###", ".#.", "#.."};
 
 /* ------------------------------------------------------------------ pieces */
@@ -141,22 +142,45 @@ static void draw_layer(corne_oled_frame f, const struct corne_oled_state *s) {
     }
 }
 
-static void draw_connection(corne_oled_frame f, uint32_t c) {
-    clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
+static void draw_bt_number(corne_oled_frame f, uint32_t c) {
+    /* Bluetooth rune + device number (1-based), side by side: 5 + 2 + 5 = 12 wide */
+    int x = CX - 6, y = CY - 4;
+    glyph(f, icon_bt, N(icon_bt), x, y, false);
+    glyph(f, digits[(CORNE_CONN_PROFILE(c) + 1) % 10], 7, x + 7, y + 2, false);
+}
+
+static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s) {
+    uint32_t c = s->conn;
     if (!(c & CORNE_CONN_VALID)) {
+        clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
         CENTRED(f, question, false);
         return;
     }
     bool connected = c & CORNE_CONN_CONNECTED;
     if (CORNE_CONN_TRANSPORT(c) == CORNE_CONN_USB) {
+        if (connected && !s->conn_switched) {
+            return; /* all good: keep the art */
+        }
+        clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
         CENTRED(f, icon_usb, !connected);
         return;
     }
-    /* Bluetooth rune + profile number (1-based), side by side: 5 + 2 + 5 = 12 wide */
-    int x = CX - 6, y = CY - 4;
-    glyph(f, icon_bt, N(icon_bt), x, y, !connected);
-    /* dotted rune = not connected (unpaired profiles look the same; the number stays readable) */
-    glyph(f, digits[(CORNE_CONN_PROFILE(c) + 1) % 10], 7, x + 7, y + 2, false);
+    if (connected && !s->conn_switched) {
+        return; /* all good: keep the art */
+    }
+    clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
+    if (connected) {
+        draw_bt_number(f, c); /* just switched: which device */
+    } else if (c & CORNE_CONN_OPEN) {
+        if (s->blink_on) {
+            draw_bt_number(f, c); /* pairing mode: flashing */
+        }
+    } else {
+        /* paired, but that computer isn't connected: logo with an X */
+        int x = CX - 6, y = CY - 4;
+        glyph(f, icon_bt, N(icon_bt), x, y, false);
+        glyph(f, cross, N(cross), x + 7, y + 2, false);
+    }
 }
 
 static void draw_battery(corne_oled_frame f, const struct corne_oled_state *s) {
@@ -196,7 +220,7 @@ void corne_oled_render(const struct corne_oled_state *s, corne_oled_frame out) {
     if (s->show_layer) {
         draw_layer(out, s);
     } else {
-        draw_connection(out, s->conn);
+        draw_connection(out, s);
     }
     draw_battery(out, s);
 }

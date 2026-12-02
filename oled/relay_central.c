@@ -14,6 +14,9 @@
 #include <zmk/split/bluetooth/central.h>
 #include <zmk/usb.h>
 
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(corne_oled_relay, CONFIG_ZMK_LOG_LEVEL);
+
 #include "corne_oled.h"
 #include "oled_render.h"
 
@@ -45,7 +48,8 @@ static void send_cb(struct k_work *work) {
         .behavior_dev = "oledst", .param1 = corne_oled_local_conn(), .param2 = 0};
     struct zmk_behavior_binding_event event = {.position = 0, .timestamp = k_uptime_get()};
     /* Fails harmlessly while the right half is disconnected; the timer retries. */
-    zmk_split_bt_invoke_behavior(0, &binding, event, true);
+    int err = zmk_split_bt_invoke_behavior(0, &binding, event, true);
+    LOG_DBG("sent connection state 0x%04x to the right half (queue result %d)", binding.param1, err);
     k_work_schedule(&send_work, K_MSEC(CONFIG_CORNE_OLED_RELAY_INTERVAL_MS));
 }
 
