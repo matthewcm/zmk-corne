@@ -131,6 +131,9 @@
         <button id="dev-push" title="Send every changed key in the editor to the keyboard">File → keyboard</button>
       </div>
       <div class="row dev-only">
+        <button id="dev-boot" title="Temporarily (unsaved) turn a key into &amp;bootloader so you can enter flash mode without the reset button">Enter flash mode…</button>
+      </div>
+      <div class="row dev-only">
         <button id="dev-save" title="Persist changes on the keyboard (survive power-off)">Save on keyboard</button>
         <button id="dev-discard" title="Revert the keyboard to its last saved keymap">Discard</button>
       </div>
@@ -163,6 +166,11 @@
 <datalist id="dl-msc"><option>SCRL_LEFT</option><option>SCRL_RIGHT</option><option>SCRL_UP</option><option>SCRL_DOWN</option></datalist>
 <datalist id="dl-mods"><option>LSHIFT</option><option>LCTRL</option><option>LALT</option><option>LGUI</option><option>RSHIFT</option><option>RCTRL</option><option>RALT</option><option>RGUI</option></datalist>
 
+<script>
+  // surface any script error instead of silently leaving a blank board
+  window.addEventListener("error", (e) => { const s = document.getElementById("status"); if (s) { s.textContent = `page error: ${e.message}`; s.className = "err"; } });
+  window.addEventListener("unhandledrejection", (e) => { const s = document.getElementById("status"); if (s) { s.textContent = `page error: ${e.reason?.message || e.reason}`; s.className = "err"; } });
+</script>
 <script type="module">
 import { Codec, Keyboard } from "/device.js";
 
@@ -247,10 +255,12 @@ function renderKeyboard() {
     if (mode === "layers" && selKey === i) el.classList.add("sel");
     if (combo && combo.positions.includes(i)) el.classList.add("combo");
     if (comboKeys.has(i)) el.classList.add("combo-other");
-    if (mode === "layers" && devReady() && kb.layers[layerIdx]) {
-      const dev = devLayers[layerIdx]?.bindings[i];
-      if (dev !== undefined && !kb.codec.same(b, dev, kb.layers)) { el.classList.add("diff"); el.title += `\nkeyboard: ${dev}`; }
-    }
+    try {
+      if (mode === "layers" && devReady() && kb.layers[layerIdx]) {
+        const dev = devLayers[layerIdx]?.bindings[i];
+        if (dev !== undefined && !kb.codec.same(b, dev, kb.layers)) { el.classList.add("diff"); el.title += `\nkeyboard: ${dev}`; }
+      }
+    } catch (e) { console.error(e); }
     el.style.left = `${pos.x * U}px`; el.style.top = `${pos.y * U}px`;
     el.title = `${i}: ${b}`;
     el.innerHTML = `<span class="pos">${i}</span><span class="tap"></span><span class="hold"></span>`;
@@ -567,6 +577,16 @@ $("#dev-push").onclick = async () => {
     const n = await kb.push(data.layers, (i, total) => setStatus(`sending ${i}/${total}…`));
     syncDevice();
     setStatus(n ? `sent ${n} key${n === 1 ? "" : "s"} — Save on keyboard to keep them` : "keyboard already matches", "ok");
+  } catch (e) { devError(e); }
+};
+$("#dev-boot").onclick = async () => {
+  // Use the selected key, else Q (position 1, on the USB-connected left half). Not saved: a reboot clears it.
+  const pos = mode === "layers" && selKey !== null ? selKey : 1;
+  if (!confirm(`Temporarily turn key ${pos} on the keyboard's base layer into the bootloader key?\n\nThen press that key (on the half plugged in by USB). The keyboard restarts into flash mode and a USB drive appears.\nThe change isn't saved, so the key goes back to normal after flashing.`)) return;
+  try {
+    await kb.setBinding(0, pos, "&bootloader");
+    setStatus(`Now press key ${pos} (Q on a normal layout) on the keyboard → it enters flash mode`, "ok");
+    syncDevice();
   } catch (e) { devError(e); }
 };
 $("#dev-save").onclick = () => kb.save().then(() => setStatus("saved on keyboard", "ok")).catch(devError);
