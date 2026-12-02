@@ -149,9 +149,9 @@ export class Keyboard extends EventTarget {
         ? "couldn't open the port — is another tab or app (zmk.studio, a terminal) using the keyboard?" : e.message);
     }
     this.stop = new AbortController();
-    const info = this.port.getInfo();
+    const usb = this.port.getInfo();
     this.conn = create_rpc_connection({
-      label: `${info.usbVendorId ?? ""}:${info.usbProductId ?? ""}`,
+      label: `${usb.usbVendorId ?? ""}:${usb.usbProductId ?? ""}`,
       abortController: new AbortController(),
       readable: this.port.readable,
       writable: this.port.writable,
