@@ -10,6 +10,13 @@
  * Skretch alphas live in the inner five columns; the outer columns are extras.
  */
 
+/* Combos (all of them use these; a combo can still set its own value instead):
+ *   COMBO_TIMEOUT_MS   keys must go down within this many ms of each other (ZMK default 50)
+ *   COMBO_IDLE_MS      only fire if no other key was pressed in the last N ms, so fast
+ *                      rolls while typing don't trigger home-row combos (-1 = off) */
+#define COMBO_TIMEOUT_MS 35
+#define COMBO_IDLE_MS 150
+
 #define ZMK_POINTING_DEFAULT_MOVE_VAL 1800
 #define ZMK_POINTING_DEFAULT_SCRL_VAL 20
 
@@ -33,84 +40,112 @@
             bindings = <&kp LEFT_WIN>;
             key-positions = <16 13>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS2 {
             bindings = <&kp LEFT_WIN>;
             key-positions = <22 19>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Ctrl1 {
             bindings = <&kp LCTRL>;
             key-positions = <16 15>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Ctrl2 {
             bindings = <&kp LCTRL>;
             key-positions = <19 20>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Alt1 {
             bindings = <&kp LEFT_ALT>;
             key-positions = <16 14>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Alt2 {
             bindings = <&kp LEFT_ALT>;
             key-positions = <19 21>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Ctrl_Alt1 {
             bindings = <&kp LC(LEFT_ALT)>;
             key-positions = <16 15 14>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         Ctrl_Alt2 {
             bindings = <&kp LC(LEFT_ALT)>;
             key-positions = <20 19 21>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Ctrl1 {
             bindings = <&kp LG(LCTRL)>;
             key-positions = <16 15 13>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Ctrl2 {
             bindings = <&kp LG(LCTRL)>;
             key-positions = <19 22 20>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Alt1 {
             bindings = <&kp LG(LEFT_ALT)>;
             key-positions = <16 14 13>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Alt2 {
             bindings = <&kp LG(LEFT_ALT)>;
             key-positions = <19 21 22>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Alt_Ctrl1 {
             bindings = <&kp LG(LC(LCTRL))>;
             key-positions = <16 15 14 13>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
 
         OS_Alt_Ctrl2 {
             bindings = <&kp LG(LA(LCTRL))>;
             key-positions = <19 20 21 22>;
             layers = <0>;
+            timeout-ms = <COMBO_TIMEOUT_MS>;
+            require-prior-idle-ms = <COMBO_IDLE_MS>;
         };
     };
 

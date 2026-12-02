@@ -538,7 +538,8 @@ function renderEditor() {
       $("#clist").appendChild(b);
     });
     $("#cadd").onclick = () => {
-      data.combos.push({ name: `combo_${data.combos.length + 1}`, binding: "&kp ESC", positions: [], layers: [0], extra: {} });
+      data.combos.push({ name: `combo_${data.combos.length + 1}`, binding: "&kp ESC", positions: [], layers: [0],
+        extra: { "timeout-ms": "<COMBO_TIMEOUT_MS>", "require-prior-idle-ms": "<COMBO_IDLE_MS>" } });
       comboIdx = data.combos.length - 1; render(); touch();
     };
     $("#cdel").onclick = () => {
@@ -550,17 +551,27 @@ function renderEditor() {
     const f = $("#cform");
     f.innerHTML = `<div class="row"><label>Name</label><input type="text" id="cname"></div>
       <div class="row"><label>Keys</label><span>${c.positions.join(" + ") || "<em>click keys on the board</em>"}</span></div>
-      <div class="row"><label>Timeout</label><input type="text" id="ctimeout" placeholder="default (50 ms)"></div>
+      <div class="row"><label>Timeout</label><input type="text" id="ctimeout" placeholder="ZMK default (50 ms)" title="ms, or COMBO_TIMEOUT_MS for the global setting"></div>
+      <div class="row"><label>Prior idle</label><input type="text" id="cidle" placeholder="off" title="ms with no other key pressed before the combo can fire, or COMBO_IDLE_MS for the global setting"></div>
+      <p class="hint"><code>COMBO_TIMEOUT_MS</code> / <code>COMBO_IDLE_MS</code> use the global settings at the top of
+        <code>config/corne.keymap</code>; a number overrides them for this combo.</p>
       <div class="row"><label>Layers</label><div class="checks" id="clayers"></div></div>
       <p class="hint">No layers ticked = active on every layer.</p>`;
     $("#cname").value = c.name;
     $("#cname").onchange = (e) => { c.name = e.target.value.trim(); render(); touch(); };
-    $("#ctimeout").value = (c.extra["timeout-ms"] || "").replace(/[<>]/g, "");
-    $("#ctimeout").onchange = (e) => {
-      const v = e.target.value.trim();
-      if (v) c.extra["timeout-ms"] = `<${parseInt(v, 10)}>`; else delete c.extra["timeout-ms"];
-      touch();
+    // a number, or a #define name like COMBO_TIMEOUT_MS; empty = ZMK's default
+    const comboProp = (sel, prop) => {
+      $(sel).value = (c.extra[prop] || "").replace(/[<>]/g, "");
+      $(sel).onchange = (e) => {
+        const v = e.target.value.trim();
+        if (/^-?\d+$/.test(v) || /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) c.extra[prop] = `<${v}>`;
+        else if (!v) delete c.extra[prop];
+        else { setStatus(`${prop}: use a number or a #define name`, "err"); e.target.value = (c.extra[prop] || "").replace(/[<>]/g, ""); return; }
+        touch();
+      };
     };
+    comboProp("#ctimeout", "timeout-ms");
+    comboProp("#cidle", "require-prior-idle-ms");
     data.layers.forEach((l, i) => {
       const lab = document.createElement("label");
       lab.innerHTML = `<input type="checkbox"> ${i} ${l.name}`;

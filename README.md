@@ -18,7 +18,9 @@ python3 web/server.py        # → http://127.0.0.1:8737
 
 - **Layers**: click a key, pick a behaviour (`kp`, `lt`, `mt`, `mo`, `bt`, mouse…) with keycode autocomplete,
   or type a raw binding. Add / rename / delete layers.
-- **Combos**: select a combo and click keys to set its positions; edit output, layers, timeout.
+- **Combos**: select a combo and click keys to set its positions; edit output, layers, timeout, prior idle.
+  All combos default to the global `COMBO_TIMEOUT_MS` (35) and `COMBO_IDLE_MS` (150) at the top of
+  `config/corne.keymap`; type a number in a combo to override it.
 - **Save & build**: writes `config/corne.keymap` and runs `scripts/build.sh` (needs the local toolchain).
 - **Flash**: double-tap reset on a half — it mounts as a `NICENANO` USB drive, the page detects it,
   and *Flash* copies the `.uf2` onto it. *Download* gives you the file instead.
