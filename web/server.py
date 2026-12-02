@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -170,9 +171,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 shutil.copyfile(src, Path(drive) / src.name)
             except OSError as e:
-                # The bootloader reboots as soon as the image lands, which can
-                # surface as an I/O error on the final close; that is success.
-                if Path(drive).exists():
+                # The bootloader reboots as soon as the image lands, which macOS
+                # reports as EIO. If the drive unmounts shortly after, it flashed.
+                for _ in range(20):
+                    if not Path(drive).exists():
+                        break
+                    time.sleep(0.25)
+                else:
                     return self._json({"error": f"copy failed: {e}"}, 500)
             self._json({"ok": True})
         elif self.path == "/api/git/push":
