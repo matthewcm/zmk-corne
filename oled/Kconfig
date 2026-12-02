@@ -1,0 +1,21 @@
+config CORNE_OLED
+    bool "Corne OLED art status screen"
+    default y
+    depends on ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+    select LV_USE_IMG
+
+if CORNE_OLED
+
+config CORNE_OLED_ROTATION
+    int "Turn the 32x128 art onto the panel: 270 (art top at panel left) or 90 (art top at panel right)"
+    default 270 if ZMK_SPLIT_ROLE_CENTRAL
+    default 90
+
+config CORNE_OLED_INVERT
+    bool "Swap lit and dark pixels"
+
+config CORNE_OLED_RELAY_INTERVAL_MS
+    int "How often the left half re-sends its connection state to the right half"
+    default 5000
+
+endif

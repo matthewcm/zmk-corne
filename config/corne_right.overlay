@@ -1,0 +1,11 @@
+/* Right half only: receives the left half's connection state for the OLED (see oled/relay_*.c).
+ * Not in the shared keymap, so ZMK Studio on the left never lists it. Node name = device name the
+ * left half invokes ("oledst", max 8 chars). */
+/ {
+    behaviors {
+        oledst: oledst {
+            compatible = "zmk,behavior-oled-status";
+            #binding-cells = <2>;
+        };
+    };
+};

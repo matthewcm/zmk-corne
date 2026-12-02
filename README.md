@@ -66,6 +66,29 @@ The **OLED art** tab (or `http://127.0.0.1:8737/#art`):
 
 Flashing from the page first saves the board's `CURRENT.UF2` to `backups/` (git-ignored).
 
+### The keyboard's OLED screen
+
+Both OLEDs show the art in `art/oled_template.png` (32×128, portrait), with live status drawn over it:
+
+- **Top circle:** the current layer's icon on the left half (your fruit on the base layer). On the right half,
+  the connection: USB, or Bluetooth + profile number. Dotted means not connected, `?` means no news
+  from the left half.
+- **Gap under it:** battery level on both halves, with a bolt while charging.
+
+Change the art in the web app (OLED art tab, it opens on `oled_template`), **Save to repo**, then:
+
+```sh
+python3 scripts/art2c.py         # art/oled_template.png -> oled/oled_template.h (commit it)
+python3 scripts/oled_preview.py  # every screen state -> oled/preview.png, using the firmware's renderer
+scripts/build.sh left right
+```
+
+The code is in `oled/` (this repo is a Zephyr module via `zephyr/module.yml`). The right half doesn't
+know the connection by itself, so the left half sends it every 5 s and on change, through
+ZMK's split "run behavior" channel to an `oledst` behavior that only exists in the right half's build
+(`config/corne_right.overlay`). If a screen is upside down, add `CONFIG_CORNE_OLED_ROTATION=90` or
+`=270` to `config/corne_left.conf` / `config/corne_right.conf`.
+
 ## GitHub Actions
 
 Every push runs `.github/workflows/build.yml` (ZMK's reusable `build-user-config` workflow) over the

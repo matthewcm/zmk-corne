@@ -414,8 +414,21 @@ export function initArt({ api, setStatus }) {
     $("#art-editor-panel").scrollIntoView({ behavior: "smooth" });
   };
 
+  let templateLoaded = false;
   render();
   return {
-    shown() { refreshGallery().catch((e) => setStatus(e.message, "err")); if (!flash) loadBackups().catch((e) => setStatus(e.message, "err")); },
+    shown() {
+      refreshGallery().catch((e) => setStatus(e.message, "err"));
+      if (!flash) loadBackups().catch((e) => setStatus(e.message, "err"));
+      // Start from the keyboard's screen template (art/oled_template.png) the first time.
+      if (!templateLoaded) {
+        templateLoaded = true;
+        loadImage(`/art/oled_template.png?${Date.now()}`).then((im) => {
+          setBitmap(imageToBitmap(im, im.width, im.height, { fit: "stretch" }), false);
+          undo = [];
+          $("#art-name").value = "oled_template";
+        }).catch(() => {});
+      }
+    },
   };
 }

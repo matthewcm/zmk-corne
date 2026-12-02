@@ -23,7 +23,7 @@ for t in ${targets[@]}; do
   esac
   echo "==> building $shield"
   west build -p auto -s zmk/app -d "build/$t" -b "$BOARD" ${extra[@]+"${extra[@]}"} -- \
-    -DSHIELD="$shield" -DZMK_CONFIG="$PWD/config" -DZephyr_DIR="$PWD/zephyr/share/zephyr-package/cmake" ${cmake[@]+"${cmake[@]}"}
+    -DSHIELD="$shield" -DZMK_CONFIG="$PWD/config" -DZephyr_DIR="$PWD/zephyr/share/zephyr-package/cmake" -DZMK_EXTRA_MODULES="$PWD" ${cmake[@]+"${cmake[@]}"}
   out="$shield-$BOARD-zmk"; [ "$t" = left-debug ] && out="$shield-$BOARD-DEBUG-logging"
   cp "build/$t/zephyr/zmk.uf2" "firmware/$out.uf2"
 done

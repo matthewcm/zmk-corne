@@ -1,0 +1,5 @@
+description: Receives connection state from the left half for the right half's OLED (internal; not for keymaps)
+
+compatible: "zmk,behavior-oled-status"
+
+include: two_param.yaml
