@@ -23,9 +23,12 @@
          font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
   header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
            border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; white-space: nowrap; }
+  header > button, header .views button { white-space: nowrap; flex-shrink: 0; }
+  header .views { flex-shrink: 0; }
   header .spacer { flex: 1; }
-  #status { color: var(--muted); font-size: 13px; }
+  #status { color: var(--muted); font-size: 13px; min-width: 0; flex: 0 1 auto;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #status.err { color: var(--err); } #status.ok { color: var(--ok); }
   button, select, input { font: inherit; color: inherit; }
   button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
@@ -112,6 +115,8 @@
   #art-gallery > .hint, #art-gallery-screen > .hint { grid-column: 1 / -1; }
   #art-gallery-screen { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
   #art-gallery-screen .art-card img { width: 100%; height: 96px; object-fit: contain; image-rendering: pixelated; }
+  .static-note { font-size: 12px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .static-hidden { display: none !important; }
   .static-note a { color: var(--accent); }
   .combo-globals { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 12px; padding: 6px 10px; }
   .combo-globals legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
@@ -364,7 +369,7 @@ const ABBR = {
 const $ = (s) => document.querySelector(s);
 let data = null, saved = "", layerIdx = 0, mode = "layers", selKey = null, comboIdx = 0;
 
-function setStatus(msg, cls = "") { const s = $("#status"); s.textContent = msg; s.className = cls; }
+function setStatus(msg, cls = "") { const s = $("#status"); s.textContent = msg; s.title = msg; s.className = cls; }
 const dirty = () => JSON.stringify(data) !== saved;
 function touch() { setStatus(dirty() ? "unsaved changes" : "saved", dirty() ? "" : "ok"); renderErrors([]); }
 
@@ -795,13 +800,13 @@ renderDevice();
 
 const art = initArt({ api, setStatus });
 if (STATIC) {
-  for (const id of ["save", "push", "build"]) {
-    const b = document.getElementById(id);
-    if (b) { b.disabled = true; b.title = READ_ONLY; }
-  }
+  for (const id of ["save", "push"]) document.getElementById(id)?.classList.add("static-hidden"); // need the local server
+  const build = document.getElementById("build");
+  if (build) { build.disabled = true; build.title = READ_ONLY; }
   const note = document.createElement("span");
   note.className = "hint static-note";
-  note.innerHTML = `Read-only demo · live-edit a ZMK keyboard over USB (Chrome/Edge) · <a href="https://github.com/matthewcm/zmk-corne">source</a>`;
+  note.title = READ_ONLY;
+  note.innerHTML = `Read-only · USB live edit works (Chrome/Edge) · <a href="https://github.com/matthewcm/zmk-corne">source</a>`;
   document.querySelector("header .spacer").after(note);
 }
 document.querySelectorAll(".views button").forEach((b) => (b.onclick = () => {
