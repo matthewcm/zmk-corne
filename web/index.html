@@ -169,7 +169,10 @@
 <script>
   // surface any script error instead of silently leaving a blank board
   window.addEventListener("error", (e) => { const s = document.getElementById("status"); if (s) { s.textContent = `page error: ${e.message}`; s.className = "err"; } });
-  window.addEventListener("unhandledrejection", (e) => { const s = document.getElementById("status"); if (s) { s.textContent = `page error: ${e.reason?.message || e.reason}`; s.className = "err"; } });
+  window.addEventListener("unhandledrejection", (e) => {
+    if (e.reason?.name === "AbortError" || /abort/i.test(String(e.reason))) { e.preventDefault(); return; }  // normal on disconnect
+    const s = document.getElementById("status"); if (s) { s.textContent = `page error: ${e.reason?.message || e.reason}`; s.className = "err"; }
+  });
 </script>
 <script type="module">
 import { Codec, Keyboard } from "/device.js";

@@ -3,7 +3,7 @@
 // The keyboard speaks (behaviorId, param1, param2) integers; the editor speaks keymap
 // text (`&lt 1 SPACE`). /api/codec gives the tables (compiled from ZMK's headers) to
 // translate between the two.
-import { connectSerial, create_rpc_connection, call_rpc } from "/vendor/zmk-studio.js";
+import { create_rpc_connection, call_rpc } from "/vendor/zmk-studio.js";
 
 const LOCKED = 0;
 const META_ERRORS = ["generic error", "keyboard is locked — press the Studio Unlock key", "RPC not supported by firmware",
@@ -138,9 +138,24 @@ export class Keyboard extends EventTarget {
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
   async connect() {
-    const transport = await connectSerial();
-    this.transport = transport;
-    this.conn = create_rpc_connection(transport);
+    // Own the port rather than using the client's serial helper: its disconnect closes the
+    // writable while the RPC pipes still hold it ("Cannot close a locked stream").
+    // Aborting `stop` tears the pipes down first, which releases the locks; then we close.
+    this.port = await navigator.serial.requestPort({});
+    try {
+      await this.port.open({ baudRate: 12500 });
+    } catch (e) {
+      throw new Error(e?.name === "NetworkError" || e?.name === "InvalidStateError"
+        ? "couldn't open the port — is another tab or app (zmk.studio, a terminal) using the keyboard?" : e.message);
+    }
+    this.stop = new AbortController();
+    const info = this.port.getInfo();
+    this.conn = create_rpc_connection({
+      label: `${info.usbVendorId ?? ""}:${info.usbProductId ?? ""}`,
+      abortController: new AbortController(),
+      readable: this.port.readable,
+      writable: this.port.writable,
+    }, { signal: this.stop.signal });
     this.listen();
     const info = await this.rpc({ core: { getDeviceInfo: true } });
     this.name = info.core.getDeviceInfo.name;
@@ -171,12 +186,23 @@ export class Keyboard extends EventTarget {
       // stream closes on unplug/disconnect
     } finally {
       this.conn = null;
+      await this.closePort();
       this.emit("disconnect");
     }
   }
 
+  async closePort() {
+    const port = this.port;
+    if (!port) return;
+    this.port = null;
+    this.stop?.abort();
+    // give the aborted pipes a tick to release their stream locks
+    for (let i = 0; i < 20 && (port.readable?.locked || port.writable?.locked); i++) await new Promise((r) => setTimeout(r, 50));
+    try { await port.close(); } catch { /* already closed / unplugged */ }
+  }
+
   async disconnect() {
-    this.transport?.abortController.abort();
+    await this.closePort();
   }
 
   async rpc(req) {
