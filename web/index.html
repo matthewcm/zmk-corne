@@ -112,6 +112,9 @@
   #art-gallery > .hint, #art-gallery-screen > .hint { grid-column: 1 / -1; }
   #art-gallery-screen { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
   #art-gallery-screen .art-card img { width: 100%; height: 96px; object-fit: contain; image-rendering: pixelated; }
+  .combo-globals { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 12px; padding: 6px 10px; }
+  .combo-globals legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+  .combo-globals input[type=number] { width: 70px; }
   #oled-states-panel h2 { display: flex; align-items: center; gap: 8px; }
   .state-group h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin: 12px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
   .state-row { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -526,7 +529,14 @@ function renderEditor() {
     });
     ed.appendChild(q);
   } else {
-    ed.innerHTML = `<h2>Combos</h2><div class="combo-list" id="clist"></div>
+    ed.innerHTML = `<h2>Combos</h2>
+      <fieldset class="combo-globals"><legend>Global settings (every combo)</legend>
+        <div class="row"><label>Timeout</label><input type="number" id="g-timeout" min="1" max="1000"> ms
+          <span class="hint">keys must go down within this of each other (ZMK default 50)</span></div>
+        <div class="row"><label>Prior idle</label><input type="number" id="g-idle" min="-1" max="10000"> ms
+          <span class="hint">only fire if no other key was pressed for this long; stops fast typing rolls (-1 = off)</span></div>
+      </fieldset>
+      <div class="combo-list" id="clist"></div>
       <div class="row"><button id="cadd">+ combo</button><button id="cdel">Delete</button></div><div id="cform"></div>`;
     data.combos.forEach((c, i) => {
       const b = document.createElement("button");
@@ -537,6 +547,17 @@ function renderEditor() {
       b.onclick = () => { comboIdx = i; render(); };
       $("#clist").appendChild(b);
     });
+    data.settings = data.settings || {};
+    for (const [sel, key] of [["#g-timeout", "COMBO_TIMEOUT_MS"], ["#g-idle", "COMBO_IDLE_MS"]]) {
+      const inp = $(sel);
+      if (!(key in data.settings)) { inp.disabled = true; inp.placeholder = "no #define"; continue; }
+      inp.value = data.settings[key];
+      inp.onchange = () => {
+        const v = parseInt(inp.value, 10);
+        if (Number.isNaN(v) || v < -1) { inp.value = data.settings[key]; return setStatus(`${key}: whole number of ms`, "err"); }
+        data.settings[key] = v; touch();
+      };
+    }
     $("#cadd").onclick = () => {
       data.combos.push({ name: `combo_${data.combos.length + 1}`, binding: "&kp ESC", positions: [], layers: [0],
         extra: { "timeout-ms": "<COMBO_TIMEOUT_MS>", "require-prior-idle-ms": "<COMBO_IDLE_MS>" } });

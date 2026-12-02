@@ -59,6 +59,14 @@ def _ints(value):
     return [int(x) for x in re.findall(r"\d+", value)]
 
 
+# Global settings kept as #defines at the top of the keymap (combos refer to them by name)
+SETTINGS = ("COMBO_TIMEOUT_MS", "COMBO_IDLE_MS")
+
+
+def _define_re(name):
+    return re.compile(rf"^(#define\s+{name}\s+)(-?\d+)", re.M)
+
+
 def parse(text):
     layers, combos = [], []
     span = _find_node(text, "keymap")
@@ -81,7 +89,12 @@ def parse(text):
                 "layers": _ints(props.get("layers", "")),
                 "extra": extra,
             })
-    return {"layers": layers, "combos": combos}
+    settings = {}
+    for name in SETTINGS:
+        m = _define_re(name).search(text)
+        if m:
+            settings[name] = int(m.group(2))
+    return {"layers": layers, "combos": combos, "settings": settings}
 
 
 def _fmt_prop(k, v):
@@ -138,6 +151,9 @@ def render(text, data):
         [(s, ("combos", combos)) for s in [_find_node(text, "combos")] if s],
         key=lambda x: -x[0][0])
     have = {n for _, (n, _) in spans}
+    for name, value in (data.get("settings") or {}).items():
+        if name in SETTINGS:
+            text = _define_re(name).sub(lambda m: m.group(1) + str(int(value)), text, count=1)
     for (start, end), (_, new) in spans:
         line_start = text.rfind("\n", 0, start) + 1
         text = text[:line_start] + new + text[end:]
@@ -150,6 +166,9 @@ def render(text, data):
 
 def validate(data):
     errs = []
+    for name, value in (data.get("settings") or {}).items():
+        if name not in SETTINGS or not isinstance(value, int) or not -1 <= value <= 10000:
+            errs.append(f"{name}: whole number of ms, -1 to 10000")
     names = set()
     for l in data["layers"]:
         if not re.fullmatch(r"[A-Za-z_][\w-]*", l["name"]):
