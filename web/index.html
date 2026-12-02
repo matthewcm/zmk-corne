@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corne Studio</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dcdad5;
+    --key: #fbfaf8; --key-ink: #1d1d1f; --accent: #2f6fdf; --accent-soft: #dfe9fb;
+    --combo: #d9822b; --combo-soft: #fbe8d4; --ok: #2e8b57; --err: #c0392b;
+    --trans: #a9a7a2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --panel: #1d1d20; --ink: #ececee; --muted: #9a9aa2; --line: #333338;
+      --key: #26262a; --key-ink: #ececee; --accent: #6b9cff; --accent-soft: #1f2d4a;
+      --combo: #f0a04b; --combo-soft: #3d2b17; --ok: #5cc48a; --err: #ff6b5e; --trans: #5d5d64;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  header .spacer { flex: 1; }
+  #status { color: var(--muted); font-size: 13px; }
+  #status.err { color: var(--err); } #status.ok { color: var(--ok); }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  a.btn { display: inline-block; text-decoration: none; color: inherit; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
+  button:hover, a.btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button { border-radius: 999px; padding: 4px 12px; }
+  .tabs button.active { background: var(--accent-soft); border-color: var(--accent); }
+  .mode { display: flex; gap: 0; margin-bottom: 12px; }
+  .mode button { border-radius: 0; } .mode button:first-child { border-radius: 6px 0 0 6px; }
+  .mode button:last-child { border-radius: 0 6px 6px 0; }
+  .mode button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .kb-wrap { overflow-x: auto; }
+  .kb { position: relative; margin: 8px auto 4px; }
+  .key { position: absolute; width: 58px; height: 54px; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--key); color: var(--key-ink); display: flex; flex-direction: column;
+         align-items: center; justify-content: center; text-align: center; cursor: pointer; padding: 2px;
+         box-shadow: 0 1px 0 var(--line); user-select: none; }
+  .key:hover { border-color: var(--accent); }
+  .key .tap { font-size: 12px; margin-top: 6px; font-weight: 600; word-break: break-all; line-height: 1.15; }
+  .key .hold { font-size: 10px; color: var(--muted); }
+  .key .pos { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--muted); }
+  .key.trans .tap { color: var(--trans); font-weight: 400; }
+  .key.none .tap { color: var(--trans); font-weight: 400; }
+  .key.sel { outline: 2px solid var(--accent); background: var(--accent-soft); }
+  .key.combo { outline: 2px solid var(--combo); background: var(--combo-soft); }
+  .key.combo-other::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px;
+                            border-radius: 50%; background: var(--combo); }
+
+  .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+  .row label { color: var(--muted); font-size: 12px; min-width: 64px; }
+  .row input[type=text], .row select { flex: 1; min-width: 0; }
+  .combo-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; margin-bottom: 8px; }
+  .combo-list button { text-align: left; display: flex; justify-content: space-between; gap: 8px; }
+  .combo-list button.active { border-color: var(--combo); background: var(--combo-soft); }
+  .combo-list small { color: var(--muted); }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { min-width: 0; color: var(--ink); font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  .fw { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 0;
+        border-bottom: 1px solid var(--line); }
+  .fw:last-child { border-bottom: 0; }
+  .fw code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .drive { color: var(--ok); font-size: 13px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px;
+        font-size: 11px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
+  .err-list { color: var(--err); font-size: 13px; margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Corne Studio</h1>
+  <button id="save" class="primary" title="Write config/corne.keymap">Save keymap</button>
+  <button id="revert">Revert</button>
+  <span id="status"></span>
+  <span class="spacer"></span>
+  <button id="push" title="git commit config/ + push → GitHub Actions builds firmware">Commit &amp; push</button>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="mode">
+      <button data-mode="layers" class="active">Layers</button>
+      <button data-mode="combos">Combos</button>
+    </div>
+    <div class="tabs" id="layer-tabs"></div>
+    <div class="kb-wrap"><div class="kb" id="kb"></div></div>
+    <p class="hint" id="kb-hint"></p>
+    <ul class="err-list" id="errors"></ul>
+  </section>
+
+  <aside>
+    <section class="panel" id="editor"></section>
+
+    <section class="panel">
+      <h2>Firmware</h2>
+      <div class="row">
+        <label><input type="checkbox" id="t-left" checked> left</label>
+        <label><input type="checkbox" id="t-right" checked> right</label>
+        <label><input type="checkbox" id="t-reset"> reset</label>
+        <span class="spacer" style="flex:1"></span>
+        <button id="build" class="primary">Save &amp; build</button>
+      </div>
+      <div id="drives" class="hint"></div>
+      <div id="fw-list"></div>
+      <pre id="log" hidden></pre>
+    </section>
+  </aside>
+</main>
+
+<datalist id="dl-keys"></datalist>
+<datalist id="dl-layers"></datalist>
+<datalist id="dl-bt"><option>BT_CLR</option><option>BT_CLR_ALL</option><option>BT_NXT</option><option>BT_PRV</option><option>BT_SEL 0</option><option>BT_SEL 1</option><option>BT_SEL 2</option><option>BT_DISC 0</option></datalist>
+<datalist id="dl-out"><option>OUT_USB</option><option>OUT_BLE</option><option>OUT_TOG</option></datalist>
+<datalist id="dl-mkp"><option>LCLK</option><option>RCLK</option><option>MCLK</option><option>MB4</option><option>MB5</option></datalist>
+<datalist id="dl-mmv"><option>MOVE_LEFT</option><option>MOVE_RIGHT</option><option>MOVE_UP</option><option>MOVE_DOWN</option></datalist>
+<datalist id="dl-msc"><option>SCRL_LEFT</option><option>SCRL_RIGHT</option><option>SCRL_UP</option><option>SCRL_DOWN</option></datalist>
+<datalist id="dl-mods"><option>LSHIFT</option><option>LCTRL</option><option>LALT</option><option>LGUI</option><option>RSHIFT</option><option>RCTRL</option><option>RALT</option><option>RGUI</option></datalist>
+
+<script>
+// ---- Corne 3x6+3 physical layout (key units; position index = array index) ----
+const U = 64;
+const STAGGER = [0.35, 0.35, 0.1, 0, 0.1, 0.2];   // column stagger, outer→inner
+const LAYOUT = [];
+for (let r = 0; r < 3; r++) {
+  for (let c = 0; c < 6; c++) LAYOUT.push({ x: c, y: r + STAGGER[c] });
+  for (let c = 0; c < 6; c++) LAYOUT.push({ x: 7.5 + c, y: r + STAGGER[5 - c] });
+}
+[[3.5, 3.4], [4.5, 3.5], [5.5, 3.65], [7.5, 3.65], [8.5, 3.5], [9.5, 3.4]].forEach(([x, y]) => LAYOUT.push({ x, y }));
+
+// behaviour → param kinds (datalist ids); "layer" uses layer indices
+const BEHAVIORS = {
+  kp: ["keys"], mt: ["mods", "keys"], lt: ["layers", "keys"], mo: ["layers"], to: ["layers"],
+  tog: ["layers"], sl: ["layers"], sk: ["mods"], trans: [], none: [], bt: ["bt"], out: ["out"],
+  mkp: ["mkp"], mmv: ["mmv"], msc: ["msc"], caps_word: [], key_repeat: [], bootloader: [], sys_reset: [],
+};
+
+const ABBR = {
+  LEFT_SHIFT: "LSHFT", LSHIFT: "LSHFT", RIGHT_SHIFT: "RSHFT", RSHIFT: "RSHFT", LEFT_WIN: "LGUI", LWIN: "LGUI",
+  LEFT_ALT: "LALT", LCTRL: "LCTL", BACKSPACE: "BSPC", ESCAPE: "ESC", DELETE: "DEL", PRINTSCREEN: "PSCR",
+  LEFT_BRACE: "{", RIGHT_BRACE: "}", LEFT_BRACKET: "[", RIGHT_BRACKET: "]", LEFT_PARENTHESIS: "(",
+  RIGHT_PARENTHESIS: ")", AMPERSAND: "&", ASTERISK: "*", DOLLAR: "$", PERCENT: "%", CARET: "^", PLUS: "+",
+  TILDE: "~", EXCLAMATION: "!", AT_SIGN: "@", HASH: "#", PIPE: "|", COLON: ":", SEMICOLON: ";", GRAVE: "`",
+  BACKSLASH: "\\", EQUAL: "=", MINUS: "-", UNDERSCORE: "_", DOT: ".", COMMA: ",", SLASH: "/", SQT: "'",
+  PAGE_UP: "PGUP", PAGE_DOWN: "PGDN", INSERT: "INS", C_VOLUME_UP: "VOL+", C_VOL_DN: "VOL-",
+  C_PLAY_PAUSE: "PLAY", C_PREVIOUS: "PREV", LEFT: "←", RIGHT: "→", UP: "↑", DOWN: "↓",
+};
+const $ = (s) => document.querySelector(s);
+let data = null, saved = "", layerIdx = 0, mode = "layers", selKey = null, comboIdx = 0;
+
+function setStatus(msg, cls = "") { const s = $("#status"); s.textContent = msg; s.className = cls; }
+const dirty = () => JSON.stringify(data) !== saved;
+function touch() { setStatus(dirty() ? "unsaved changes" : "saved", dirty() ? "" : "ok"); renderErrors([]); }
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { body: j });
+  return j;
+}
+
+async function load() {
+  data = await api("/api/keymap");
+  saved = JSON.stringify(data);
+  layerIdx = Math.min(layerIdx, data.layers.length - 1);
+  comboIdx = Math.min(comboIdx, Math.max(0, data.combos.length - 1));
+  render(); touch();
+}
+
+function label(b) {
+  const [beh, ...p] = b.replace(/^&/, "").split(" ");
+  const short = (s) => ABBR[s] ?? (s || "").replace(/^(NUMBER_|N)(\d)$/, "$2").replace(/^C_/, "").replace(/_/g, " ");
+  const name = (i) => data.layers[+i]?.name ?? `L${i}`;
+  switch (beh) {
+    case "kp": return { tap: short(p.join(" ")) };
+    case "lt": return { tap: short(p[1]), hold: name(p[0]) };
+    case "mt": return { tap: short(p[1]), hold: short(p[0]) };
+    case "mo": case "to": case "tog": case "sl": return { tap: name(p[0]), hold: beh };
+    case "trans": return { tap: "▽", cls: "trans" };
+    case "none": return { tap: "", cls: "none" };
+    case "bt": return { tap: p.join(" ").replace("BT_", ""), hold: "bt" };
+    case "mkp": case "mmv": case "msc": return { tap: short(p[0]).replace(/^(MOVE|SCRL) /, ""), hold: beh };
+    default: return { tap: beh.replace(/_/g, " "), hold: p.join(" ") };
+  }
+}
+
+function renderKeyboard() {
+  const kb = $("#kb");
+  kb.innerHTML = "";
+  kb.style.width = `${13.5 * U}px`; kb.style.height = `${4.75 * U}px`;
+  const layer = mode === "combos" ? (data.layers[data.combos[comboIdx]?.layers?.[0] ?? 0] || data.layers[0]) : data.layers[layerIdx];
+  const combo = mode === "combos" ? data.combos[comboIdx] : null;
+  const comboKeys = new Set(data.combos.filter((c) => mode === "layers" && (c.layers.length === 0 || c.layers.includes(layerIdx))).flatMap((c) => c.positions));
+  LAYOUT.forEach((pos, i) => {
+    const b = layer.bindings[i] || "&none";
+    const l = label(b);
+    const el = document.createElement("div");
+    el.className = "key " + (l.cls || "");
+    if (mode === "layers" && selKey === i) el.classList.add("sel");
+    if (combo && combo.positions.includes(i)) el.classList.add("combo");
+    if (comboKeys.has(i)) el.classList.add("combo-other");
+    el.style.left = `${pos.x * U}px`; el.style.top = `${pos.y * U}px`;
+    el.title = `${i}: ${b}`;
+    el.innerHTML = `<span class="pos">${i}</span><span class="tap"></span><span class="hold"></span>`;
+    el.querySelector(".tap").textContent = l.tap;
+    el.querySelector(".hold").textContent = l.hold || "";
+    el.onclick = () => clickKey(i);
+    kb.appendChild(el);
+  });
+  $("#kb-hint").textContent = mode === "layers"
+    ? "Click a key to edit it. Orange dots mark keys used by combos on this layer."
+    : "Click keys to add/remove them from the selected combo (labels show the combo's first layer).";
+}
+
+function renderTabs() {
+  const tabs = $("#layer-tabs");
+  tabs.innerHTML = "";
+  if (mode !== "layers") return;
+  data.layers.forEach((l, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i} · ${l.name}`;
+    if (i === layerIdx) b.className = "active";
+    b.onclick = () => { layerIdx = i; render(); };
+    tabs.appendChild(b);
+  });
+  const add = document.createElement("button");
+  add.textContent = "+ layer";
+  add.onclick = () => {
+    const name = prompt("New layer name (letters, digits, _):", `Layer${data.layers.length}`);
+    if (!name) return;
+    data.layers.push({ name, bindings: Array(42).fill("&trans"), extra: {} });
+    layerIdx = data.layers.length - 1; render(); touch();
+  };
+  tabs.appendChild(add);
+}
+
+function bindingEditor(value, onChange) {
+  // behaviour select + param inputs + raw field, kept in sync
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+    <div class="row"><label>Behaviour</label><select class="beh"></select></div>
+    <div class="row p0"><label>Param 1</label><input type="text" class="p"></div>
+    <div class="row p1"><label>Param 2</label><input type="text" class="p"></div>
+    <div class="row"><label>Raw</label><input type="text" class="raw" spellcheck="false"></div>`;
+  const sel = wrap.querySelector(".beh"), raw = wrap.querySelector(".raw");
+  const ps = [...wrap.querySelectorAll(".p")], rows = [wrap.querySelector(".p0"), wrap.querySelector(".p1")];
+  Object.keys(BEHAVIORS).forEach((k) => sel.add(new Option(k, k)));
+  sel.add(new Option("(custom)", ""));
+  const parse = (v) => {
+    const [beh, ...rest] = v.replace(/^&/, "").split(" ");
+    const kinds = BEHAVIORS[beh];
+    sel.value = kinds ? beh : "";
+    const parts = kinds && kinds.length === 2 ? [rest[0], rest.slice(1).join(" ")] : [rest.join(" ")];
+    rows.forEach((r, i) => {
+      const kind = kinds?.[i];
+      r.hidden = !kind;
+      ps[i].setAttribute("list", kind ? `dl-${kind}` : "");
+      ps[i].value = parts[i] || "";
+    });
+    raw.value = v;
+  };
+  const fromParts = () => {
+    const beh = sel.value;
+    if (!beh) return;
+    const kinds = BEHAVIORS[beh];
+    const v = ["&" + beh, ...kinds.map((_, i) => ps[i].value.trim())].filter(Boolean).join(" ");
+    parse(v); onChange(v);
+  };
+  sel.onchange = fromParts;
+  ps.forEach((p) => (p.oninput = fromParts));
+  raw.oninput = () => { const v = raw.value.trim(); onChange(v); const keep = raw.value; parse(v); raw.value = keep; };
+  parse(value);
+  return wrap;
+}
+
+function renderEditor() {
+  const ed = $("#editor");
+  ed.innerHTML = "";
+  if (mode === "layers") {
+    const layer = data.layers[layerIdx];
+    ed.innerHTML = `<h2>Layer ${layerIdx}</h2>
+      <div class="row"><label>Name</label><input type="text" id="lname"><button id="ldel" title="Delete layer">Delete</button></div>`;
+    $("#lname").value = layer.name;
+    $("#lname").onchange = (e) => { layer.name = e.target.value.trim(); render(); touch(); };
+    $("#ldel").onclick = () => {
+      if (data.layers.length === 1) return;
+      const used = data.layers.some((l) => l.bindings.some((b) => new RegExp(`^&(lt|mo|to|tog|sl) ${layerIdx}\\b`).test(b)));
+      if (!confirm(`Delete layer "${layer.name}"?${used ? "\nOther keys still reference it by index — check them." : ""}\nLater layers shift down by one.`)) return;
+      data.layers.splice(layerIdx, 1);
+      data.combos.forEach((c) => (c.layers = c.layers.filter((x) => x !== layerIdx).map((x) => (x > layerIdx ? x - 1 : x))));
+      layerIdx = Math.max(0, layerIdx - 1); selKey = null; render(); touch();
+    };
+    if (selKey === null) { ed.insertAdjacentHTML("beforeend", `<p class="hint">Select a key to edit its binding.</p>`); return; }
+    ed.insertAdjacentHTML("beforeend", `<h2 style="margin-top:14px">Key ${selKey}</h2>`);
+    ed.appendChild(bindingEditor(layer.bindings[selKey], (v) => { layer.bindings[selKey] = v; renderKeyboard(); touch(); }));
+    const q = document.createElement("div");
+    q.className = "row";
+    [["▽ trans", "&trans"], ["none", "&none"]].forEach(([t, v]) => {
+      const b = document.createElement("button"); b.textContent = t;
+      b.onclick = () => { layer.bindings[selKey] = v; render(); touch(); };
+      q.appendChild(b);
+    });
+    ed.appendChild(q);
+  } else {
+    ed.innerHTML = `<h2>Combos</h2><div class="combo-list" id="clist"></div>
+      <div class="row"><button id="cadd">+ combo</button><button id="cdel">Delete</button></div><div id="cform"></div>`;
+    data.combos.forEach((c, i) => {
+      const b = document.createElement("button");
+      if (i === comboIdx) b.className = "active";
+      b.innerHTML = `<span></span><small></small>`;
+      b.firstChild.textContent = c.name;
+      b.lastChild.textContent = `${c.binding.replace(/^&kp /, "")} · ${c.positions.join("+")}`;
+      b.onclick = () => { comboIdx = i; render(); };
+      $("#clist").appendChild(b);
+    });
+    $("#cadd").onclick = () => {
+      data.combos.push({ name: `combo_${data.combos.length + 1}`, binding: "&kp ESC", positions: [], layers: [0], extra: {} });
+      comboIdx = data.combos.length - 1; render(); touch();
+    };
+    $("#cdel").onclick = () => {
+      if (!data.combos.length || !confirm(`Delete combo "${data.combos[comboIdx].name}"?`)) return;
+      data.combos.splice(comboIdx, 1); comboIdx = Math.max(0, comboIdx - 1); render(); touch();
+    };
+    const c = data.combos[comboIdx];
+    if (!c) return;
+    const f = $("#cform");
+    f.innerHTML = `<div class="row"><label>Name</label><input type="text" id="cname"></div>
+      <div class="row"><label>Keys</label><span>${c.positions.join(" + ") || "<em>click keys on the board</em>"}</span></div>
+      <div class="row"><label>Timeout</label><input type="text" id="ctimeout" placeholder="default (50 ms)"></div>
+      <div class="row"><label>Layers</label><div class="checks" id="clayers"></div></div>
+      <p class="hint">No layers ticked = active on every layer.</p>`;
+    $("#cname").value = c.name;
+    $("#cname").onchange = (e) => { c.name = e.target.value.trim(); render(); touch(); };
+    $("#ctimeout").value = (c.extra["timeout-ms"] || "").replace(/[<>]/g, "");
+    $("#ctimeout").onchange = (e) => {
+      const v = e.target.value.trim();
+      if (v) c.extra["timeout-ms"] = `<${parseInt(v, 10)}>`; else delete c.extra["timeout-ms"];
+      touch();
+    };
+    data.layers.forEach((l, i) => {
+      const lab = document.createElement("label");
+      lab.innerHTML = `<input type="checkbox"> ${i} ${l.name}`;
+      const cb = lab.firstChild;
+      cb.checked = c.layers.includes(i);
+      cb.onchange = () => { c.layers = cb.checked ? [...c.layers, i].sort((a, b) => a - b) : c.layers.filter((x) => x !== i); render(); touch(); };
+      $("#clayers").appendChild(lab);
+    });
+    f.insertAdjacentHTML("beforeend", `<h2 style="margin-top:14px">Output</h2>`);
+    f.appendChild(bindingEditor(c.binding, (v) => { c.binding = v; touch(); }));
+  }
+}
+
+function clickKey(i) {
+  if (mode === "layers") { selKey = i; render(); return; }
+  const c = data.combos[comboIdx];
+  if (!c) return;
+  c.positions = c.positions.includes(i) ? c.positions.filter((x) => x !== i) : [...c.positions, i];
+  render(); touch();
+}
+
+function renderLayerList() {
+  $("#dl-layers").innerHTML = data.layers.map((l, i) => `<option value="${i}">${l.name}</option>`).join("");
+}
+
+function render() { renderTabs(); renderKeyboard(); renderEditor(); renderLayerList(); }
+
+function renderErrors(errs) { $("#errors").innerHTML = errs.map((e) => `<li>${e.replace(/</g, "&lt;")}</li>`).join(""); }
+
+async function save() {
+  try {
+    await api("/api/keymap", { method: "POST", body: JSON.stringify(data) });
+    saved = JSON.stringify(data); setStatus("saved to config/corne.keymap", "ok"); renderErrors([]);
+    return true;
+  } catch (e) {
+    setStatus("not saved", "err"); renderErrors(e.body?.errors || [e.message]);
+    return false;
+  }
+}
+
+// ---- build / flash ----
+async function refreshFirmware() {
+  const { files, drives } = await api("/api/firmware");
+  $("#drives").innerHTML = drives.length
+    ? drives.map((d) => `<span class="drive">● ${d.path}</span> ${d.board ? `<small>(${d.board})</small>` : ""}`).join("<br>")
+    : "No board in bootloader mode. Double-tap reset on a half to mount its UF2 drive.";
+  const list = $("#fw-list");
+  list.innerHTML = "";
+  files.forEach((f) => {
+    const row = document.createElement("div");
+    row.className = "fw";
+    row.innerHTML = `<code title="${f}">${f.replace("-nice_nano_v2-zmk.uf2", "")}</code><span><a class="btn" href="/firmware/${f}" download>Download</a> <button class="primary">Flash</button></span>`;
+    const btn = row.querySelector("button.primary");
+    btn.disabled = !drives.length;
+    btn.onclick = async () => {
+      const drive = drives.length === 1 ? drives[0].path : prompt(`Drive to flash ${f} to:`, drives[0].path);
+      if (!drive) return;
+      setStatus(`flashing ${f}…`);
+      try { await api("/api/flash", { method: "POST", body: JSON.stringify({ file: f, drive }) }); setStatus(`flashed ${f} — board is rebooting`, "ok"); }
+      catch (e) { setStatus(`flash failed: ${e.message}`, "err"); }
+      refreshFirmware();
+    };
+    list.appendChild(row);
+  });
+}
+
+async function pollBuild() {
+  const b = await api("/api/build");
+  const log = $("#log");
+  log.hidden = false; log.textContent = b.log; log.scrollTop = log.scrollHeight;
+  if (b.running) return setTimeout(pollBuild, 1000);
+  $("#build").disabled = false;
+  setStatus(b.ok ? "build succeeded" : "build failed — see log", b.ok ? "ok" : "err");
+  refreshFirmware();
+}
+
+$("#build").onclick = async () => {
+  if (dirty() && !(await save())) return;
+  const targets = ["left", "right", "reset"].filter((t) => $(`#t-${t}`).checked);
+  if (!targets.length) return;
+  $("#build").disabled = true; setStatus(`building ${targets.join(", ")}…`);
+  try { await api("/api/build", { method: "POST", body: JSON.stringify({ targets }) }); pollBuild(); }
+  catch (e) { $("#build").disabled = false; setStatus(e.message, "err"); }
+};
+
+$("#push").onclick = async () => {
+  if (dirty() && !(await save())) return;
+  const g = await api("/api/git");
+  if (!g.remote) return setStatus("no git remote 'origin' configured", "err");
+  const message = prompt(`Commit config/ and push to ${g.remote}?\nGitHub Actions will build the firmware.\n\nCommit message:`, "keymap: update");
+  if (!message) return;
+  try { const r = await api("/api/git/push", { method: "POST", body: JSON.stringify({ message }) }); setStatus("pushed — check the Actions tab for firmware", "ok"); }
+  catch (e) { setStatus("push failed", "err"); renderErrors([e.body?.log || e.message]); }
+};
+
+$("#save").onclick = save;
+$("#revert").onclick = () => { if (!dirty() || confirm("Discard unsaved changes?")) load(); };
+document.querySelectorAll(".mode button").forEach((b) => (b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".mode button").forEach((x) => x.classList.toggle("active", x === b));
+  render();
+}));
+window.onbeforeunload = () => (dirty() ? true : undefined);
+
+api("/api/keycodes").then((ks) => ($("#dl-keys").innerHTML = ks.map((k) => `<option>${k}</option>`).join("")));
+load();
+refreshFirmware();
+setInterval(refreshFirmware, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+/.west/
+/zmk/
+/zephyr/
+/modules/
+/bootloader/
+/tools/
+/build/
+/firmware/
+/.venv/
+__pycache__/
