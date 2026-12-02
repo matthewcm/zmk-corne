@@ -68,26 +68,35 @@ Flashing from the page first saves the board's `CURRENT.UF2` to `backups/` (git-
 
 ### The keyboard's OLED screen
 
-Both OLEDs show the art in `art/oled_template.png` (32×128, portrait), with live status drawn over it:
+Both OLEDs show the art in `art/oled_template.png` (32×128, portrait), with live status drawn over its top
+circle and the gap below it:
 
-- **Top circle:** the current layer's icon on the left half (your fruit on the base layer). On the right half,
-  the connection: USB, or Bluetooth + profile number. Dotted means not connected, `?` means no news
-  from the left half.
-- **Gap under it:** battery level on both halves, with a bolt while charging.
+- **Left half:** the current layer's icon (your own art on the base layer) and the battery.
+- **Right half:** your art while connected; the Bluetooth logo and device number for 3 s after BT next/prev
+  or an output switch; the logo and number flashing while pairing; the logo with an X when that profile's
+  computer isn't connected; `?` when the left half isn't talking to it. Plus the battery.
 
-Change the art in the web app (OLED art tab, it opens on `oled_template`), **Save to repo**, then:
+**Edit it in the web app** (OLED art tab): **Screen states** shows every view, rendered by the firmware's
+own code. Click a view, or a chip under it, to open the art it uses. Every image is a PNG you can also
+edit anywhere else:
 
-```sh
-python3 scripts/art2c.py         # art/oled_template.png -> oled/oled_template.h (commit it)
-python3 scripts/oled_preview.py  # every screen state -> oled/preview.png, using the firmware's renderer
-scripts/build.sh left right
-```
+| File | What |
+|---|---|
+| `art/oled_template.png` | the whole screen, 32×128 |
+| `art/icons/layer_*.png` | layer icons (≤15×15), matched by layer name: symbol, number, function, nav, media, mouse |
+| `art/icons/conn_usb.png`, `conn_bt.png`, `conn_cross.png` | connection icons |
+| `art/icons/digits.png` | 0–9 side by side, equal widths (device numbers, unknown layers) |
+| `art/icons/bolt.png`, `question.png` | charging, no news from the left half |
+
+White = lit. **Save to repo** re-renders the states. `scripts/build.sh` converts the PNGs to C
+(`scripts/art2c.py` → `oled/oled_template.h`, `oled/oled_icons.h`; commit those for GitHub Actions) before building.
+From the command line: `python3 scripts/oled_preview.py` → `oled/previews/*.png` and `oled/preview.png`.
 
 The code is in `oled/` (this repo is a Zephyr module via `zephyr/module.yml`). The right half doesn't
 know the connection by itself, so the left half sends it every 5 s and on change, through
 ZMK's split "run behavior" channel to an `oledst` behavior that only exists in the right half's build
-(`config/corne_right.overlay`). If a screen is upside down, add `CONFIG_CORNE_OLED_ROTATION=90` or
-`=270` to `config/corne_left.conf` / `config/corne_right.conf`.
+(`config/corne_right.overlay`). If a screen is upside down, set `CONFIG_CORNE_OLED_ROTATION=90` or
+`=270` in `config/corne_left.conf` / `config/corne_right.conf`.
 
 ## GitHub Actions
 

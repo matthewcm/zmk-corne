@@ -29,7 +29,9 @@ KEYMAP = ROOT / "config" / "corne.keymap"
 FIRMWARE = ROOT / "firmware"
 BACKUPS = ROOT / "backups"
 ART = ROOT / "art"
-NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
+NAME_RE = re.compile(r"(icons/)?[A-Za-z0-9_-]{1,40}")   # art/<name>.png or art/icons/<name>.png
+PREVIEWS = ROOT / "oled" / "previews"
+render_lock = threading.Lock()
 STATIC = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", 8737))
 
@@ -74,6 +76,23 @@ def uf2_to_flash(data):
     for a, v in blocks.items():
         flash[a - lo:a - lo + len(v)] = v
     return lo, bytes(flash)
+
+
+def render_oled():
+    """art/ -> C headers -> every screen state as PNG (scripts/oled_preview.py). Returns (ok, output)."""
+    with render_lock:
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "oled_preview.py")], cwd=ROOT,
+                           capture_output=True, text=True)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def oled_states():
+    index = PREVIEWS / "index.json"
+    if not index.exists():
+        ok, out = render_oled()
+        if not ok:
+            raise RuntimeError(out)
+    return json.loads(index.read_text())
 
 
 def run_build(targets):
@@ -170,13 +189,27 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(flash)
         elif self.path == "/api/art":
-            files = sorted(ART.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True) if ART.exists() else []
-            self._json([{"name": p.stem, "modified": time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))}
+            files = sorted([*ART.glob("*.png"), *ART.glob("icons/*.png")], key=lambda p: p.stat().st_mtime,
+                           reverse=True) if ART.exists() else []
+            self._json([{"name": p.relative_to(ART).with_suffix("").as_posix(),
+                         "modified": time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))}
                         for p in files])
-        elif self.path.startswith("/art/"):
-            name = Path(self.path.split("?")[0]).stem
-            f = ART / f"{name}.png"
-            if not NAME_RE.fullmatch(name) or not f.exists():
+        elif self.path == "/api/oled/states":
+            try:
+                self._json(oled_states())
+            except RuntimeError as e:
+                self._json({"error": str(e)}, 500)
+        elif self.path.startswith(("/art/", "/oled/previews/")):
+            path = self.path.split("?")[0]
+            if path.startswith("/art/"):
+                name = path[len("/art/"):].removesuffix(".png")
+                f = ART / f"{name}.png"
+                valid = NAME_RE.fullmatch(name)
+            else:
+                name = path[len("/oled/previews/"):]
+                f = PREVIEWS / name
+                valid = re.fullmatch(r"\d{2}\.png", name)
+            if not valid or not f.exists():
                 return self._json({"error": "not found"}, 404)
             data = f.read_bytes()
             self.send_response(200)
@@ -246,16 +279,21 @@ class Handler(BaseHTTPRequestHandler):
             req = self._body()
             name = req.get("name", "")
             if not NAME_RE.fullmatch(name):
-                return self._json({"error": "name: letters, digits, - and _ only (max 40)"}, 400)
+                return self._json({"error": "name: letters, digits, - and _ only (max 40), optionally icons/<name>"}, 400)
             m = re.fullmatch(r"data:image/png;base64,([A-Za-z0-9+/=]+)", req.get("png", ""))
             if not m:
                 return self._json({"error": "expected a PNG data URL"}, 400)
             png = base64.b64decode(m.group(1))
             if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > 2_000_000:
                 return self._json({"error": "not a PNG"}, 400)
-            ART.mkdir(exist_ok=True)
+            (ART / f"{name}.png").parent.mkdir(parents=True, exist_ok=True)
             (ART / f"{name}.png").write_bytes(png)
             self._json({"ok": True})
+        elif self.path == "/api/oled/render":
+            ok, out = render_oled()
+            if not ok:
+                return self._json({"error": out.splitlines()[-1] if out else "render failed", "log": out}, 400)
+            self._json({"ok": True, "states": oled_states()})
         elif self.path == "/api/git/push":
             msg = (self._body().get("message") or "keymap: update").strip()
             code, out = git("add", "config", "build.yaml")

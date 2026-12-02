@@ -289,20 +289,90 @@ export function initArt({ api, setStatus }) {
     out.select();
   };
   $("#art-c-layout").onchange = () => { if (!$("#art-c").hidden) $("#art-export-c").click(); };
+  // the keyboard screen's art: the template and the status icons
+  const isScreenArt = (n) => n === "oled_template" || n.startsWith("icons/");
   $("#art-save").onclick = async () => {
     const name = $("#art-name").value.trim();
     try {
       await api("/api/art", { method: "POST", body: JSON.stringify({ name, png: bitmapToPngDataUrl(bm) }) });
       setStatus(`saved art/${name}.png`, "ok");
       refreshGallery();
+      if (isScreenArt(name)) await renderStates(true);
     } catch (e) { setStatus(e.message, "err"); }
   };
 
+  function fitZoom() {
+    const avail = Math.max(200, $("#art-editor-panel").clientWidth - 40);
+    zoom = clamp(Math.floor(Math.min(avail / bm.w, 560 / bm.h)), 2, 40);
+    $("#art-zoom").value = zoom;
+    render();
+  }
+  async function openArt(name, { scroll = true, push = true } = {}) {
+    const img = await loadImage(`/art/${name}.png?${Date.now()}`);
+    setBitmap(imageToBitmap(img, img.width, img.height, { fit: "stretch" }), push);
+    $("#art-name").value = name;
+    fitZoom();
+    setStatus(`editing ${name} — Save to repo updates the screen states`, "ok");
+    if (scroll) $("#art-editor-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- screen states: every view the keyboard can show, rendered by the firmware's own code
+  async function renderStates(force = false) {
+    const box = $("#oled-states");
+    let states;
+    try {
+      states = force ? (await api("/api/oled/render", { method: "POST", body: "{}" })).states : await api("/api/oled/states");
+    } catch (e) {
+      box.innerHTML = "";
+      const p = document.createElement("p");
+      p.className = "err-text";
+      p.textContent = `Couldn't render the screen states: ${e.message}`;
+      box.appendChild(p);
+      setStatus(e.message, "err");
+      return;
+    }
+    box.innerHTML = "";
+    const t = Date.now();
+    for (const half of ["left", "right"]) {
+      const group = document.createElement("div");
+      group.className = "state-group";
+      group.innerHTML = `<h3>${half === "left" ? "Left half — layer" : "Right half — connection"}</h3><div class="state-row"></div>`;
+      for (const st of states.filter((x) => x.half === half)) {
+        const card = document.createElement("figure");
+        card.className = "state-card";
+        card.innerHTML = `<button class="state-img" title="Edit the art this view uses"><img alt=""></button><figcaption></figcaption><div class="uses"></div>`;
+        card.querySelector("img").src = `/oled/previews/${st.png}?${t}`;
+        card.querySelector("img").alt = st.label;
+        card.querySelector("figcaption").textContent = st.label;
+        card.querySelector(".state-img").onclick = () => openArt(st.uses[0]);
+        for (const u of st.uses) {
+          const b = document.createElement("button");
+          b.className = "chip";
+          b.textContent = u.replace("icons/", "");
+          b.title = `Edit art/${u}.png`;
+          b.onclick = () => openArt(u);
+          card.querySelector(".uses").appendChild(b);
+        }
+        group.querySelector(".state-row").appendChild(card);
+      }
+      box.appendChild(group);
+    }
+    if (force) setStatus(`screen states re-rendered — rebuild & flash to put them on the keyboard`, "ok");
+  }
+  $("#oled-render").onclick = () => renderStates(true);
+
   // ---------- gallery
   async function refreshGallery() {
-    const list = await api("/api/art");
-    const g = $("#art-gallery");
-    g.innerHTML = list.length ? "" : `<p class="hint">Nothing saved yet — saved art lands in <code>art/</code> in the repo.</p>`;
+    const all = await api("/api/art");
+    // screen art first (template, then icons A-Z), then everything else
+    const screen = all.filter((a) => isScreenArt(a.name)).sort((a, b) =>
+      (a.name === "oled_template" ? "" : a.name).localeCompare(b.name === "oled_template" ? "" : b.name));
+    fillGallery($("#art-gallery-screen"), screen, "No screen art yet.");
+    fillGallery($("#art-gallery"), all.filter((a) => !isScreenArt(a.name)),
+      "Nothing else saved yet — saved art lands in <code>art/</code> in the repo.");
+  }
+  function fillGallery(g, list, empty) {
+    g.innerHTML = list.length ? "" : `<p class="hint">${empty}</p>`;
     for (const a of list) {
       const card = document.createElement("button");
       card.className = "art-card";
@@ -311,12 +381,7 @@ export function initArt({ api, setStatus }) {
       card.querySelector("img").src = `/art/${a.name}.png?${Date.now()}`;
       card.querySelector("span").textContent = a.name;
       card.querySelector("small").textContent = a.modified;
-      card.onclick = async () => {
-        const img = await loadImage(`/art/${a.name}.png?${Date.now()}`);
-        setBitmap(imageToBitmap(img, img.width, img.height, { fit: "stretch" }));
-        $("#art-name").value = a.name;
-        setStatus(`opened ${a.name}`, "ok");
-      };
+      card.onclick = () => openArt(a.name);
       g.appendChild(card);
     }
   }
@@ -419,15 +484,12 @@ export function initArt({ api, setStatus }) {
   return {
     shown() {
       refreshGallery().catch((e) => setStatus(e.message, "err"));
+      renderStates();
       if (!flash) loadBackups().catch((e) => setStatus(e.message, "err"));
       // Start from the keyboard's screen template (art/oled_template.png) the first time.
       if (!templateLoaded) {
         templateLoaded = true;
-        loadImage(`/art/oled_template.png?${Date.now()}`).then((im) => {
-          setBitmap(imageToBitmap(im, im.width, im.height, { fit: "stretch" }), false);
-          undo = [];
-          $("#art-name").value = "oled_template";
-        }).catch(() => {});
+        openArt("oled_template", { scroll: false, push: false }).then(() => { undo = []; }).catch(() => {});
       }
     },
   };

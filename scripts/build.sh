@@ -13,6 +13,8 @@ BOARD=nice_nano_v2
 targets=("${@:-left right reset}")
 mkdir -p firmware
 
+python3 scripts/art2c.py   # art/ PNGs -> oled/*.h
+
 for t in ${targets[@]}; do
   case "$t" in
     left)  shield=corne_left;  extra=(-S studio-rpc-usb-uart); cmake=(-DCONFIG_ZMK_STUDIO=y) ;;

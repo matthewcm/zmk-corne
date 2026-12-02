@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "oled_render.h"
+#include "oled_icons.h"
 #include "oled_template.h"
 
 /* Top circle of the art: centre and the clear square inside it. */
@@ -24,77 +25,33 @@ static void set_px(corne_oled_frame f, int x, int y, int v) {
     }
 }
 
-/* Draw an ASCII-art glyph ('#' = lit) with its top-left at (x, y). Dotted = every other pixel. */
-static void glyph(corne_oled_frame f, const char *const *rows, int n, int x, int y, bool dotted) {
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; rows[r][c]; c++) {
-            if (rows[r][c] == '#' && (!dotted || ((x + c + y + r) & 1) == 0)) {
+/* Draw an icon with its top-left at (x, y). Dotted = every other pixel (reads as "inactive"). */
+static void icon(corne_oled_frame f, const struct corne_icon *ic, int x, int y, bool dotted) {
+    const int stride = (ic->w + 7) / 8;
+    for (int r = 0; r < ic->h; r++) {
+        for (int c = 0; c < ic->w; c++) {
+            if ((ic->bits[r * stride + c / 8] & (0x80 >> (c & 7))) &&
+                (!dotted || ((x + c + y + r) & 1) == 0)) {
                 set_px(f, x + c, y + r, 1);
             }
         }
     }
 }
 
-static int glyph_w(const char *const *rows) { return (int)strlen(rows[0]); }
-
-#define N(a) ((int)(sizeof(a) / sizeof((a)[0])))
 /* Draw centred in the top circle. */
-#define CENTRED(f, g, dotted) glyph(f, g, N(g), CX - glyph_w(g) / 2, CY - N(g) / 2, dotted)
+static void centred(corne_oled_frame f, const struct corne_icon *ic, bool dotted) {
+    icon(f, ic, CX - ic->w / 2, CY - ic->h / 2, dotted);
+}
 
-/* ------------------------------------------------------------------ glyphs */
-static const char *const digits[10][7] = {
-    {".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."},
-    {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."},
-    {".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"},
-    {"#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."},
-    {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."},
-    {"#####", "#....", "####.", "....#", "....#", "#...#", ".###."},
-    {"..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."},
-    {"#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."},
-    {".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."},
-    {".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."},
-};
-static const char *const question[] = {".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."};
-
-/* Layer icons */
-static const char *const icon_symbol[] = {
-    ".##...##.", ".#.....#.", ".#.....#.", ".#.....#.", "#...#...#",
-    ".#.....#.", ".#.....#.", ".#.....#.", ".##...##.",
-};
-static const char *const icon_number[] = {
-    ".#..##..##.", "##....#...#", ".#...#...#.", ".#..#.....#", "###.###.##.",
-};
-static const char *const icon_function[] = {
-    "#####......", "#..........", "#.....####.", "####..#...#",
-    "#.....#...#", "#.....#...#", "#.....#...#",
-};
-static const char *const icon_nav[] = {
-    "......#......", ".....###.....", "....#####....", ".............",
-    "..#.......#..", ".##.......##.", "###...#...###", ".##.......##.",
-    "..#.......#..", ".............", "....#####....", ".....###.....",
-    "......#......",
-};
-static const char *const icon_media[] = {
-    "...#######", "...#######", "...#.....#", "...#.....#", "...#.....#",
-    "...#.....#", ".###...###", "####..####", "####..####", ".##....##.",
-};
-static const char *const icon_mouse[] = {
-    "..#####..", ".#..#..#.", "#...#...#", "#...#...#", "#########", "#.......#",
-    "#.......#", "#.......#", "#.......#", ".#.....#.", "..#####..",
-};
-
-/* Connection icons */
-static const char *const icon_usb[] = {
-    ".....#.....", "....###....", "...#####...", ".....#.....", ".##..#..###",
-    ".##..#..###", "..#..#...#.", "...#.#..#..", "....###....", ".....#.....",
-    ".....#.....", "....###....", "....###....",
-};
-static const char *const icon_bt[] = {
-    "..#..", "..##.", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..##.", "..#..",
-};
-
-static const char *const cross[] = {"#...#", ".#.#.", "..#..", ".#.#.", "#...#", ".....", "....."};
-static const char *const bolt[] = {"..#", ".#.", "###", ".#.", "#.."};
+/* Bluetooth logo with something (number / X) 2px to its right, centred together. */
+static void bt_with(corne_oled_frame f, const struct corne_icon *right) {
+    const struct corne_icon *bt = &corne_icon_conn_bt;
+    int w = bt->w + 2 + right->w;
+    int h = bt->h > right->h ? bt->h : right->h;
+    int x = CX - w / 2, y = CY - h / 2;
+    icon(f, bt, x, y + (h - bt->h) / 2, false);
+    icon(f, right, x + bt->w + 2, y + h - right->h, false); /* sits on the logo's baseline */
+}
 
 /* ------------------------------------------------------------------ pieces */
 static void clear_rect(corne_oled_frame f, int x0, int y0, int x1, int y1) {
@@ -126,34 +83,31 @@ static void draw_layer(corne_oled_frame f, const struct corne_oled_state *s) {
     }
     clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
     if (name_is(n, "sym")) {
-        CENTRED(f, icon_symbol, false);
+        centred(f, &corne_icon_layer_symbol, false);
     } else if (name_is(n, "num")) {
-        CENTRED(f, icon_number, false);
+        centred(f, &corne_icon_layer_number, false);
     } else if (name_is(n, "fn") || name_is(n, "fun")) {
-        CENTRED(f, icon_function, false);
+        centred(f, &corne_icon_layer_function, false);
     } else if (name_is(n, "nav")) {
-        CENTRED(f, icon_nav, false);
+        centred(f, &corne_icon_layer_nav, false);
     } else if (name_is(n, "med")) {
-        CENTRED(f, icon_media, false);
+        centred(f, &corne_icon_layer_media, false);
     } else if (name_is(n, "mou")) {
-        CENTRED(f, icon_mouse, false);
+        centred(f, &corne_icon_layer_mouse, false);
     } else {
-        CENTRED(f, digits[s->layer_index % 10], false); /* unknown layer: its number */
+        centred(f, &corne_digits[s->layer_index % 10], false); /* unknown layer: its number */
     }
 }
 
 static void draw_bt_number(corne_oled_frame f, uint32_t c) {
-    /* Bluetooth rune + device number (1-based), side by side: 5 + 2 + 5 = 12 wide */
-    int x = CX - 6, y = CY - 4;
-    glyph(f, icon_bt, N(icon_bt), x, y, false);
-    glyph(f, digits[(CORNE_CONN_PROFILE(c) + 1) % 10], 7, x + 7, y + 2, false);
+    bt_with(f, &corne_digits[(CORNE_CONN_PROFILE(c) + 1) % 10]); /* device number, 1-based */
 }
 
 static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s) {
     uint32_t c = s->conn;
     if (!(c & CORNE_CONN_VALID)) {
         clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
-        CENTRED(f, question, false);
+        centred(f, &corne_icon_question, false);
         return;
     }
     bool usb = CORNE_CONN_TRANSPORT(c) == CORNE_CONN_USB;
@@ -167,7 +121,7 @@ static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s
     }
     if (s->conn_switched == CORNE_SWITCH_OUTPUT) {
         clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
-        CENTRED(f, icon_usb, false);
+        centred(f, &corne_icon_conn_usb, false);
         return;
     }
 
@@ -176,7 +130,7 @@ static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s
             return; /* typing over USB: keep the art */
         }
         clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
-        CENTRED(f, icon_usb, true); /* USB selected but no computer: dotted */
+        centred(f, &corne_icon_conn_usb, true); /* USB selected but no computer: dotted */
         return;
     }
     if (ble_connected) {
@@ -188,10 +142,7 @@ static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s
             draw_bt_number(f, c); /* pairing mode: flashing */
         }
     } else {
-        /* paired, but that computer isn't connected: logo with an X */
-        int x = CX - 6, y = CY - 4;
-        glyph(f, icon_bt, N(icon_bt), x, y, false);
-        glyph(f, cross, N(cross), x + 7, y + 2, false);
+        bt_with(f, &corne_icon_conn_cross); /* paired, but that computer isn't connected */
     }
 }
 
@@ -223,7 +174,7 @@ static void draw_battery(corne_oled_frame f, const struct corne_oled_state *s) {
         }
     }
     if (s->charging) {
-        glyph(f, bolt, N(bolt), x1 + 3, y0, false);
+        icon(f, &corne_icon_bolt, x1 + 3, y0, false);
     }
 }
 

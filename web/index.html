@@ -109,7 +109,20 @@
   .previews figure { margin: 0; } .previews figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; }
   .previews canvas { border: 6px solid #111; border-radius: 4px; }
   #art-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  #art-gallery > .hint { grid-column: 1 / -1; }
+  #art-gallery > .hint, #art-gallery-screen > .hint { grid-column: 1 / -1; }
+  #art-gallery-screen { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+  #art-gallery-screen .art-card img { width: 100%; height: 96px; object-fit: contain; image-rendering: pixelated; }
+  #oled-states-panel h2 { display: flex; align-items: center; gap: 8px; }
+  .state-group h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin: 12px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .state-row { display: flex; flex-wrap: wrap; gap: 14px; }
+  .state-card { margin: 0; width: 112px; display: flex; flex-direction: column; gap: 6px; }
+  .state-img { padding: 6px; background: #111; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  .state-img:hover { border-color: var(--accent); }
+  .state-img img { display: block; width: 96px; height: 384px; image-rendering: pixelated; }
+  .state-card figcaption { font-size: 12px; line-height: 1.3; }
+  .uses { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font: 11px ui-monospace, monospace; padding: 2px 6px; border-radius: 10px; }
+  .err-text { color: var(--err, #e5534b); white-space: pre-wrap; }
   #art-import { max-width: 100%; }
   .art-card { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 8px; text-align: left; }
   .art-card img { width: 100%; image-rendering: pixelated; background: #000; border-radius: 3px; }
@@ -213,7 +226,7 @@
       </div>
       <div class="canvas-wrap"><canvas id="art-canvas" class="pix"></canvas></div>
       <div class="toolbar" style="margin-top:10px">
-        <label class="hint">Zoom <input type="range" id="art-zoom" min="2" max="16" value="7"></label>
+        <label class="hint">Zoom <input type="range" id="art-zoom" min="2" max="40" value="7"></label>
         <label class="hint"><input type="checkbox" id="art-grid" checked> grid</label>
         <span class="sep"></span>
         <label class="hint">Size <input type="number" id="art-w" value="128" min="1" max="256" style="width:60px"> ×
@@ -236,9 +249,9 @@
           <div class="row"><label><input type="checkbox" id="art-dither"> dither</label><label><input type="checkbox" id="art-import-invert"> invert</label></div>
         </div>
         <p class="hint">PNG/JPG/GIF, scaled to the canvas size. White = lit pixel.</p>
-        <p class="hint"><b>oled_template</b> is the keyboard's screen (32×128, portrait). Save it, then run
-          <code>python3 scripts/art2c.py</code> and rebuild — the top circle and the gap below it are
-          overwritten by the layer/connection icon and the battery.</p>
+        <p class="hint"><b>oled_template</b> is the keyboard's screen (32×128, portrait); the icons in
+          <b>icons/</b> are drawn over its top circle. Edit either and <b>Save to repo</b> — the screen states below
+          update straight away.</p>
       </section>
       <section class="panel">
         <h2>Save &amp; export</h2>
@@ -252,8 +265,22 @@
     </aside>
   </div>
 
+  <section class="panel" id="oled-states-panel">
+    <h2>Screen states <span class="hint">every view the keyboard's OLEDs show, drawn by the firmware's own code</span>
+      <button id="oled-render" style="margin-left:auto">Re-render</button></h2>
+    <p class="hint">Click a screen (or a chip under it) to edit the art it uses. Saving the template or an icon
+      re-renders these; <b>Save &amp; build</b> + flash puts them on the keyboard. The battery bar and layout are drawn in
+      <code>oled/oled_render.c</code>.</p>
+    <div id="oled-states"></div>
+  </section>
+
   <section class="panel">
-    <h2>Gallery <span class="hint">art/*.png — click to edit</span></h2>
+    <h2>Screen art <span class="hint">art/oled_template.png + art/icons/*.png — click to edit</span></h2>
+    <div id="art-gallery-screen"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Other art <span class="hint">art/*.png</span></h2>
     <div id="art-gallery"></div>
   </section>
 
