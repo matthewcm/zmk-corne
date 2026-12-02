@@ -4,6 +4,8 @@
 include:
   - board: nice_nano_v2
     shield: corne_left
+    snippet: studio-rpc-usb-uart       # ZMK Studio / Corne Studio over USB (central half only)
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
   - board: nice_nano_v2
     shield: corne_right
   - board: nice_nano_v2

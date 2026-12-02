@@ -21,6 +21,7 @@ PY=$(command -v python3.12 || command -v python3)
 [ -d .west ] || .venv/bin/west init -l config
 .venv/bin/west update --narrow -o=--depth=1
 .venv/bin/pip install -q -r zephyr/scripts/requirements-base.txt
+.venv/bin/pip install -q "setuptools<81" protobuf grpcio-tools   # nanopb, for ZMK Studio RPC
 
 if [ ! -x "$SDK_DIR/arm-zephyr-eabi/bin/arm-zephyr-eabi-gcc" ]; then
   mkdir -p "$(dirname "$SDK_DIR")" && cd "$(dirname "$SDK_DIR")"

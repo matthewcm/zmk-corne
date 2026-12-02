@@ -14,13 +14,14 @@ mkdir -p firmware
 
 for t in ${targets[@]}; do
   case "$t" in
-    left)  shield=corne_left ;;
-    right) shield=corne_right ;;
-    reset) shield=settings_reset ;;
+    left)  shield=corne_left;  extra=(-S studio-rpc-usb-uart); cmake=(-DCONFIG_ZMK_STUDIO=y) ;;
+    right) shield=corne_right; extra=(); cmake=() ;;
+    reset) shield=settings_reset; extra=(); cmake=() ;;
     *) echo "unknown target: $t" >&2; exit 2 ;;
   esac
   echo "==> building $shield"
-  west build -p auto -s zmk/app -d "build/$t" -b "$BOARD" -- -DSHIELD="$shield" -DZMK_CONFIG="$PWD/config"
+  west build -p auto -s zmk/app -d "build/$t" -b "$BOARD" ${extra[@]+"${extra[@]}"} -- \
+    -DSHIELD="$shield" -DZMK_CONFIG="$PWD/config" ${cmake[@]+"${cmake[@]}"}
   cp "build/$t/zephyr/zmk.uf2" "firmware/$shield-$BOARD-zmk.uf2"
 done
 ls -l firmware

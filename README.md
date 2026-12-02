@@ -26,6 +26,30 @@ python3 web/server.py        # → http://127.0.0.1:8737
 
 Only the `combos` and `keymap` nodes are regenerated; includes, defines and `&mmv` tuning are kept as-is.
 
+### Live USB editing (ZMK Studio protocol)
+
+The left (central) half is built with ZMK Studio RPC over USB (`studio-rpc-usb-uart` snippet +
+`CONFIG_ZMK_STUDIO=y`), so the page can talk to the keyboard directly — no flashing for keymap edits.
+
+1. Plug the **left** half in by USB, open the page in **Chrome or Edge** (WebSerial), click **Connect**
+   and pick the keyboard's serial port.
+2. Unlock it: hold **Enter** (Function layer) and tap **I** — the `&studio_unlock` key.
+3. With **Live edit** on, every key change is sent to the keyboard immediately. Blue dots mark keys
+   where the editor and keyboard differ; **File → keyboard** sends them all, **Keyboard → file** pulls the
+   keyboard's layers into the editor.
+4. **Save on keyboard** persists the changes across power cycles; **Discard** reverts them.
+   **Save keymap** writes the same layout to `config/corne.keymap` so the repo stays the source of truth.
+
+Notes:
+- Changes saved on the keyboard override the keymap compiled into the firmware. After flashing a new
+  keymap, use **File → keyboard** (or flash `settings_reset`) so the stored Studio changes don't mask it.
+- Combos, layer count and behaviour config can't change over USB (ZMK Studio limitation) — Save & build, then flash.
+- The official https://zmk.studio app works with this firmware too.
+- Keycode numbers come from ZMK's own headers (`web/codec.py` preprocesses them with `cc -E`), so the
+  page needs the local `zmk/` checkout (`scripts/setup.sh`).
+- `web/vendor/zmk-studio.js` is ZMK's `@zmkfirmware/zmk-studio-ts-client` bundled with esbuild; rebuild
+  with `cd web/client && npm i --ignore-scripts && npm run bundle`.
+
 ## GitHub Actions
 
 Every push runs `.github/workflows/build.yml` (ZMK's reusable `build-user-config` workflow) over the

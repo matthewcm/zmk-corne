@@ -118,6 +118,7 @@
         compatible = "zmk,keymap";
 
         QWERTY {
+            display-name = "QWERTY";
             bindings = <
 &kp TAB     &kp Q  &kp W  &kp E  &kp R  &kp T    &kp Y  &kp U  &kp I      &kp O    &kp P      &kp BSPC
 &kp LCTRL   &kp A  &kp S  &kp D  &kp F  &kp G    &kp H  &kp J  &kp K      &kp L    &kp SQT    &kp ENTER
@@ -127,6 +128,7 @@
         };
 
         Symbol {
+            display-name = "Symbol";
             bindings = <
 &trans  &kp LEFT_BRACE  &kp AMPERSAND    &kp ASTERISK  &kp LEFT_BRACE  &kp RIGHT_BRACE    &none  &none           &none      &none         &none         &trans
 &trans  &kp COLON       &kp DOLLAR       &kp PERCENT   &kp CARET       &kp PLUS           &none  &kp LEFT_SHIFT  &kp LCTRL  &kp LEFT_ALT  &kp LEFT_WIN  &trans
@@ -136,6 +138,7 @@
         };
 
         Number {
+            display-name = "Number";
             bindings = <
 &trans  &kp LEFT_BRACKET  &kp NUMBER_7  &kp NUMBER_8  &kp NUMBER_9  &kp RIGHT_BRACKET    &none  &none           &none      &none         &none         &trans
 &trans  &kp SEMICOLON     &kp NUMBER_4  &kp NUMBER_5  &kp NUMBER_6  &kp EQUAL            &none  &kp LEFT_SHIFT  &kp LCTRL  &kp LEFT_ALT  &kp LEFT_WIN  &trans
@@ -145,15 +148,17 @@
         };
 
         Function {
+            display-name = "Function";
             bindings = <
-&trans  &kp F10  &kp F7  &kp F8  &kp F9  &kp PRINTSCREEN         &bt BT_CLR  &bt BT_NXT      &none      &bootloader   &sys_reset  &trans
-&trans  &kp F11  &kp F4  &kp F5  &kp F6  &kp LS(LG(NUMBER_4))    &none       &kp LEFT_SHIFT  &kp LCTRL  &kp LEFT_ALT  &kp LWIN    &trans
-&trans  &kp F12  &kp F1  &kp F2  &kp F3  &kp LS(LG(A))           &none       &none           &none      &none         &kp DEL     &trans
+&trans  &kp F10  &kp F7  &kp F8  &kp F9  &kp PRINTSCREEN         &bt BT_CLR  &bt BT_NXT      &studio_unlock  &bootloader   &sys_reset  &trans
+&trans  &kp F11  &kp F4  &kp F5  &kp F6  &kp LS(LG(NUMBER_4))    &none       &kp LEFT_SHIFT  &kp LCTRL       &kp LEFT_ALT  &kp LWIN    &trans
+&trans  &kp F12  &kp F1  &kp F2  &kp F3  &kp LS(LG(A))           &none       &none           &none           &none         &kp DEL     &trans
                          &none   &trans  &none                   &none       &none           &none
             >;
         };
 
         Nav {
+            display-name = "Nav";
             bindings = <
 &trans  &trans        &trans        &trans     &trans          &trans    &none       &trans    &trans         &trans       &trans   &trans
 &trans  &kp LEFT_WIN  &kp LEFT_ALT  &kp LCTRL  &kp LEFT_SHIFT  &trans    &kp LEFT    &kp DOWN  &kp UP         &kp RIGHT    &trans   &trans
@@ -163,6 +168,7 @@
         };
 
         Media {
+            display-name = "Media";
             bindings = <
 &trans  &trans        &trans        &trans     &trans      &trans    &trans          &trans        &trans           &trans      &trans  &trans
 &trans  &kp LEFT_WIN  &kp LEFT_ALT  &kp LCTRL  &kp LSHIFT  &trans    &kp C_PREVIOUS  &kp C_VOL_DN  &kp C_VOLUME_UP  &kp C_NEXT  &trans  &trans
@@ -172,6 +178,7 @@
         };
 
         Mouse {
+            display-name = "Mouse";
             bindings = <
 &trans  &trans  &trans  &trans  &trans  &trans    &msc SCRL_LEFT  &msc SCRL_DOWN  &msc SCRL_UP  &msc SCRL_RIGHT  &trans  &trans
 &trans  &trans  &trans  &trans  &trans  &trans    &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &trans  &trans

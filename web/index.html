@@ -82,6 +82,13 @@
   pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px;
         font-size: 11px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
   aside { display: flex; flex-direction: column; gap: 16px; }
+  .key.diff::before { content: ""; position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px;
+                     border-radius: 50%; background: var(--accent); }
+  .dev-state { font-size: 13px; margin: 0 0 8px; }
+  .dev-state .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--trans); margin-right: 6px; }
+  .dev-state.on .dot { background: var(--ok); }
+  .dev-state.locked .dot { background: var(--combo); }
+  .banner { background: var(--combo-soft); border: 1px solid var(--combo); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
   .err-list { color: var(--err); font-size: 13px; margin: 6px 0 0; padding-left: 18px; }
 </style>
 </head>
@@ -111,6 +118,27 @@
     <section class="panel" id="editor"></section>
 
     <section class="panel">
+      <h2>Keyboard (USB)</h2>
+      <p class="dev-state" id="dev-state"><span class="dot"></span><span>Not connected</span></p>
+      <div class="banner" id="dev-locked" hidden>Keyboard is locked. Hold <b>Enter</b> (Function layer) and tap
+        <b>I</b> — the Studio Unlock key — on the left half's keyboard.</div>
+      <div class="row">
+        <button id="dev-connect" class="primary">Connect</button>
+        <label title="Send each key edit to the keyboard immediately"><input type="checkbox" id="dev-live" checked> Live edit</label>
+      </div>
+      <div class="row dev-only">
+        <button id="dev-pull" title="Copy the keyboard's layers into the editor (then Save keymap)">Keyboard → file</button>
+        <button id="dev-push" title="Send every changed key in the editor to the keyboard">File → keyboard</button>
+      </div>
+      <div class="row dev-only">
+        <button id="dev-save" title="Persist changes on the keyboard (survive power-off)">Save on keyboard</button>
+        <button id="dev-discard" title="Revert the keyboard to its last saved keymap">Discard</button>
+      </div>
+      <p class="hint">Plug the <b>left</b> half in by USB. Needs Chrome or Edge (WebSerial). Blue dots mark keys where
+        the editor and keyboard differ. Combos can't be changed over USB — build &amp; flash for those.</p>
+    </section>
+
+    <section class="panel">
       <h2>Firmware</h2>
       <div class="row">
         <label><input type="checkbox" id="t-left" checked> left</label>
@@ -135,7 +163,9 @@
 <datalist id="dl-msc"><option>SCRL_LEFT</option><option>SCRL_RIGHT</option><option>SCRL_UP</option><option>SCRL_DOWN</option></datalist>
 <datalist id="dl-mods"><option>LSHIFT</option><option>LCTRL</option><option>LALT</option><option>LGUI</option><option>RSHIFT</option><option>RCTRL</option><option>RALT</option><option>RGUI</option></datalist>
 
-<script>
+<script type="module">
+import { Codec, Keyboard } from "/device.js";
+
 // ---- Corne 3x6+3 physical layout (key units; position index = array index) ----
 const U = 64;
 const STAGGER = [0.35, 0.35, 0.1, 0, 0.1, 0.2];   // column stagger, outer→inner
@@ -217,6 +247,10 @@ function renderKeyboard() {
     if (mode === "layers" && selKey === i) el.classList.add("sel");
     if (combo && combo.positions.includes(i)) el.classList.add("combo");
     if (comboKeys.has(i)) el.classList.add("combo-other");
+    if (mode === "layers" && devReady() && kb.layers[layerIdx]) {
+      const dev = devLayers[layerIdx]?.bindings[i];
+      if (dev !== undefined && !kb.codec.same(b, dev, kb.layers)) { el.classList.add("diff"); el.title += `\nkeyboard: ${dev}`; }
+    }
     el.style.left = `${pos.x * U}px`; el.style.top = `${pos.y * U}px`;
     el.title = `${i}: ${b}`;
     el.innerHTML = `<span class="pos">${i}</span><span class="tap"></span><span class="hold"></span>`;
@@ -246,7 +280,7 @@ function renderTabs() {
   add.onclick = () => {
     const name = prompt("New layer name (letters, digits, _):", `Layer${data.layers.length}`);
     if (!name) return;
-    data.layers.push({ name, bindings: Array(42).fill("&trans"), extra: {} });
+    data.layers.push({ name, bindings: Array(42).fill("&trans"), extra: { "display-name": `"${name}"` } });
     layerIdx = data.layers.length - 1; render(); touch();
   };
   tabs.appendChild(add);
@@ -299,7 +333,12 @@ function renderEditor() {
     ed.innerHTML = `<h2>Layer ${layerIdx}</h2>
       <div class="row"><label>Name</label><input type="text" id="lname"><button id="ldel" title="Delete layer">Delete</button></div>`;
     $("#lname").value = layer.name;
-    $("#lname").onchange = (e) => { layer.name = e.target.value.trim(); render(); touch(); };
+    $("#lname").onchange = (e) => {
+      layer.name = e.target.value.trim();
+      layer.extra["display-name"] = `"${layer.name}"`;
+      if (liveOn()) kb.setLayerName(layerIdx, layer.name).then(syncDevice).catch(devError);
+      render(); touch();
+    };
     $("#ldel").onclick = () => {
       if (data.layers.length === 1) return;
       const used = data.layers.some((l) => l.bindings.some((b) => new RegExp(`^&(lt|mo|to|tog|sl) ${layerIdx}\\b`).test(b)));
@@ -310,12 +349,13 @@ function renderEditor() {
     };
     if (selKey === null) { ed.insertAdjacentHTML("beforeend", `<p class="hint">Select a key to edit its binding.</p>`); return; }
     ed.insertAdjacentHTML("beforeend", `<h2 style="margin-top:14px">Key ${selKey}</h2>`);
-    ed.appendChild(bindingEditor(layer.bindings[selKey], (v) => { layer.bindings[selKey] = v; renderKeyboard(); touch(); }));
+    const key = selKey;
+    ed.appendChild(bindingEditor(layer.bindings[key], (v) => { layer.bindings[key] = v; renderKeyboard(); touch(); liveSet(layerIdx, key, v); }));
     const q = document.createElement("div");
     q.className = "row";
     [["▽ trans", "&trans"], ["none", "&none"]].forEach(([t, v]) => {
       const b = document.createElement("button"); b.textContent = t;
-      b.onclick = () => { layer.bindings[selKey] = v; render(); touch(); };
+      b.onclick = () => { layer.bindings[selKey] = v; liveSet(layerIdx, selKey, v); render(); touch(); };
       q.appendChild(b);
     });
     ed.appendChild(q);
@@ -449,6 +489,91 @@ $("#push").onclick = async () => {
   try { const r = await api("/api/git/push", { method: "POST", body: JSON.stringify({ message }) }); setStatus("pushed — check the Actions tab for firmware", "ok"); }
   catch (e) { setStatus("push failed", "err"); renderErrors([e.body?.log || e.message]); }
 };
+
+// ---- keyboard over USB (ZMK Studio RPC) ----
+let kb = null, devLayers = [];
+const devReady = () => kb && kb.conn && !kb.locked && kb.layers.length > 0;
+const liveOn = () => devReady() && $("#dev-live").checked;
+function devError(e) { setStatus(`keyboard: ${e.message || e}`, "err"); }
+function syncDevice() { if (kb) devLayers = kb.textLayers(); renderDevice(); renderKeyboard(); }
+
+const pending = new Map();
+function liveSet(layer, pos, text) {
+  if (!liveOn()) return;
+  clearTimeout(pending.get(`${layer}:${pos}`));
+  pending.set(`${layer}:${pos}`, setTimeout(async () => {
+    try { await kb.setBinding(layer, pos, text); setStatus(`key ${pos} sent to keyboard`, "ok"); syncDevice(); }
+    catch (e) { devError(e); }
+  }, 400));
+}
+
+function renderDevice() {
+  const st = $("#dev-state"), connected = !!(kb && kb.conn);
+  st.className = "dev-state" + (connected ? (kb.locked ? " locked" : " on") : "");
+  st.lastChild.textContent = !connected ? "Not connected"
+    : kb.locked ? `${kb.name} — locked`
+    : `${kb.name} — ${kb.layers.length} layers${kb.unsaved ? " · unsaved changes on keyboard" : ""}`;
+  $("#dev-locked").hidden = !(connected && kb.locked);
+  $("#dev-connect").textContent = connected ? "Disconnect" : "Connect";
+  $("#dev-connect").classList.toggle("primary", !connected);
+  document.querySelectorAll(".dev-only button").forEach((b) => (b.disabled = !devReady()));
+  $("#dev-save").disabled = !devReady() || !kb.unsaved;
+  $("#dev-discard").disabled = !devReady() || !kb.unsaved;
+}
+
+if (!("serial" in navigator)) {
+  $("#dev-connect").disabled = true;
+  $("#dev-connect").title = "WebSerial isn't available in this browser — use Chrome or Edge";
+}
+
+$("#dev-connect").onclick = async () => {
+  if (kb?.conn) { await kb.disconnect(); return; }
+  try {
+    const tables = await api("/api/codec");
+    kb = new Keyboard(new Codec(tables, JSON.stringify(data.layers)));
+    kb.addEventListener("change", renderDevice);
+    kb.addEventListener("loaded", () => {
+      syncDevice();
+      if (kb.keyCount && kb.keyCount !== 42) devError(`keyboard reports ${kb.keyCount} keys, expected 42 — is this the Corne?`);
+      else setStatus(`connected to ${kb.name}`, "ok");
+    });
+    kb.addEventListener("error", (e) => devError(e.detail));
+    kb.addEventListener("disconnect", () => { devLayers = []; renderDevice(); renderKeyboard(); setStatus("keyboard disconnected"); });
+    setStatus("choose the keyboard's serial port…");
+    await kb.connect();
+    renderDevice();
+  } catch (e) {
+    if (e?.name === "NotFoundError") setStatus("no port chosen");
+    else devError(e);
+  }
+};
+
+$("#dev-pull").onclick = () => {
+  const dev = kb.textLayers();
+  if (!confirm(`Replace the editor's ${data.layers.length} layers with the keyboard's ${dev.length}?\nCombos are kept. Press Save keymap afterwards to write the file.`)) return;
+  data.layers = dev.map((l, i) => {
+    const old = data.layers[i];
+    const name = (l.name || old?.name || `Layer${i}`).replace(/[^\w-]/g, "_");
+    // keep the file's spelling (BSPC vs BACKSPACE) wherever the key is unchanged
+    const bindings = l.bindings.map((b, p) => (old && kb.codec.same(old.bindings[p], b, kb.layers) ? old.bindings[p] : b));
+    return { name, bindings, extra: { ...(old?.extra || {}), "display-name": `"${l.name || name}"` } };
+  });
+  layerIdx = Math.min(layerIdx, data.layers.length - 1);
+  render(); touch();
+};
+
+$("#dev-push").onclick = async () => {
+  try {
+    const n = await kb.push(data.layers, (i, total) => setStatus(`sending ${i}/${total}…`));
+    syncDevice();
+    setStatus(n ? `sent ${n} key${n === 1 ? "" : "s"} — Save on keyboard to keep them` : "keyboard already matches", "ok");
+  } catch (e) { devError(e); }
+};
+$("#dev-save").onclick = () => kb.save().then(() => setStatus("saved on keyboard", "ok")).catch(devError);
+$("#dev-discard").onclick = () => {
+  if (confirm("Revert the keyboard to its last saved keymap?")) kb.discard().then(syncDevice).catch(devError);
+};
+renderDevice();
 
 $("#save").onclick = save;
 $("#revert").onclick = () => { if (!dirty() || confirm("Discard unsaved changes?")) load(); };
