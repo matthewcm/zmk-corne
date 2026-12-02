@@ -16,11 +16,12 @@ static const struct corne_oled_state states[] = {
     {.show_layer = true, .layer_index = 6, .layer_name = "Mouse", .battery = 5, .battery_known = true},
     /* right half: connection */
     {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (0 << 4) | CORNE_CONN_CONNECTED, .battery = 90, .battery_known = true},
-    {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (1 << 4) | CORNE_CONN_CONNECTED, .conn_switched = true, .battery = 90, .battery_known = true},
+    {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (1 << 4) | CORNE_CONN_CONNECTED, .conn_switched = CORNE_SWITCH_PROFILE, .battery = 90, .battery_known = true},
     {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (2 << 4) | CORNE_CONN_OPEN, .blink_on = true, .battery = 70, .battery_known = true},
     {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (2 << 4) | CORNE_CONN_OPEN, .blink_on = false, .battery = 70, .battery_known = true},
     {.conn = CORNE_CONN_VALID | CORNE_CONN_BLE | (1 << 4), .battery = 50, .battery_known = true},
-    {.conn = CORNE_CONN_VALID | CORNE_CONN_USB | CORNE_CONN_CONNECTED, .conn_switched = true, .battery = 90, .battery_known = true, .charging = true},
+    {.conn = CORNE_CONN_VALID | CORNE_CONN_USB | CORNE_CONN_USB_READY | (3 << 4) | CORNE_CONN_OPEN, .conn_switched = CORNE_SWITCH_PROFILE, .battery = 90, .battery_known = true, .charging = true},
+    {.conn = CORNE_CONN_VALID | CORNE_CONN_USB | CORNE_CONN_USB_READY, .conn_switched = CORNE_SWITCH_OUTPUT, .battery = 90, .battery_known = true, .charging = true},
     {.conn = 0, .battery = 0, .battery_known = false},
 };
 #define NS ((int)(sizeof(states) / sizeof(states[0])))

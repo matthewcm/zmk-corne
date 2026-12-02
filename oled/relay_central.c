@@ -22,20 +22,16 @@ LOG_MODULE_REGISTER(corne_oled_relay, CONFIG_ZMK_LOG_LEVEL);
 
 uint32_t corne_oled_local_conn(void) {
     struct zmk_endpoint_instance ep = zmk_endpoints_selected();
-    uint32_t c = CORNE_CONN_VALID;
-    if (ep.transport == ZMK_TRANSPORT_USB) {
-        c |= CORNE_CONN_USB;
-        if (zmk_usb_is_hid_ready()) {
-            c |= CORNE_CONN_CONNECTED;
-        }
-    } else {
-        c |= CORNE_CONN_BLE | ((uint32_t)(ep.ble.profile_index & 0xf) << 4);
-        if (zmk_ble_active_profile_is_connected()) {
-            c |= CORNE_CONN_CONNECTED;
-        }
-        if (zmk_ble_active_profile_is_open()) {
-            c |= CORNE_CONN_OPEN;
-        }
+    uint32_t c = CORNE_CONN_VALID | ((uint32_t)(zmk_ble_active_profile_index() & 0xf) << 4);
+    c |= ep.transport == ZMK_TRANSPORT_USB ? CORNE_CONN_USB : CORNE_CONN_BLE;
+    if (zmk_usb_is_hid_ready()) {
+        c |= CORNE_CONN_USB_READY;
+    }
+    if (zmk_ble_active_profile_is_connected()) {
+        c |= CORNE_CONN_CONNECTED;
+    }
+    if (zmk_ble_active_profile_is_open()) {
+        c |= CORNE_CONN_OPEN;
     }
     return c;
 }

@@ -156,22 +156,34 @@ static void draw_connection(corne_oled_frame f, const struct corne_oled_state *s
         CENTRED(f, question, false);
         return;
     }
-    bool connected = c & CORNE_CONN_CONNECTED;
-    if (CORNE_CONN_TRANSPORT(c) == CORNE_CONN_USB) {
-        if (connected && !s->conn_switched) {
-            return; /* all good: keep the art */
-        }
+    bool usb = CORNE_CONN_TRANSPORT(c) == CORNE_CONN_USB;
+    bool ble_connected = c & CORNE_CONN_CONNECTED;
+
+    /* Just switched: show what we switched to, for a few seconds */
+    if (s->conn_switched == CORNE_SWITCH_PROFILE || (s->conn_switched == CORNE_SWITCH_OUTPUT && !usb)) {
         clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
-        CENTRED(f, icon_usb, !connected);
+        draw_bt_number(f, c);
         return;
     }
-    if (connected && !s->conn_switched) {
-        return; /* all good: keep the art */
+    if (s->conn_switched == CORNE_SWITCH_OUTPUT) {
+        clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
+        CENTRED(f, icon_usb, false);
+        return;
+    }
+
+    if (usb) {
+        if (c & CORNE_CONN_USB_READY) {
+            return; /* typing over USB: keep the art */
+        }
+        clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
+        CENTRED(f, icon_usb, true); /* USB selected but no computer: dotted */
+        return;
+    }
+    if (ble_connected) {
+        return; /* typing over Bluetooth: keep the art */
     }
     clear_rect(f, BOX_LO, BOX_LO, BOX_HI, BOX_HI);
-    if (connected) {
-        draw_bt_number(f, c); /* just switched: which device */
-    } else if (c & CORNE_CONN_OPEN) {
+    if (c & CORNE_CONN_OPEN) {
         if (s->blink_on) {
             draw_bt_number(f, c); /* pairing mode: flashing */
         }

@@ -18,14 +18,18 @@
 #define CORNE_OLED_W 32
 #define CORNE_OLED_H 128
 
-/* Connection state, packed into one word so the left half can relay it to the right. */
+/* Connection state, packed into one word so the left half can relay it to the right.
+ * The BLE fields always describe the selected Bluetooth profile, even while typing over USB. */
 #define CORNE_CONN_VALID (1u << 15)    /* 0 = unknown (e.g. right half not connected to the left) */
-#define CORNE_CONN_USB 1u
-#define CORNE_CONN_BLE 2u
+#define CORNE_CONN_USB 1u              /* output in use: USB ... */
+#define CORNE_CONN_BLE 2u              /* ... or Bluetooth */
 #define CORNE_CONN_TRANSPORT(c) ((c) & 0x3u)
-#define CORNE_CONN_PROFILE(c) (((c) >> 4) & 0xfu)
-#define CORNE_CONN_CONNECTED (1u << 8)
-#define CORNE_CONN_OPEN (1u << 9)      /* BLE profile not paired with any host yet */
+#define CORNE_CONN_PROFILE(c) (((c) >> 4) & 0xfu) /* selected Bluetooth profile, 0-based */
+#define CORNE_CONN_CONNECTED (1u << 8) /* that profile's computer is connected */
+#define CORNE_CONN_OPEN (1u << 9)      /* that profile isn't paired yet (pairing mode) */
+#define CORNE_CONN_USB_READY (1u << 10) /* USB host connected */
+
+enum corne_conn_switch { CORNE_SWITCH_NONE, CORNE_SWITCH_PROFILE, CORNE_SWITCH_OUTPUT };
 
 struct corne_oled_state {
     bool show_layer;       /* true on the left half: top circle shows the layer, else the connection */
@@ -35,7 +39,7 @@ struct corne_oled_state {
     bool battery_known;
     bool charging;
     uint32_t conn;
-    bool conn_switched;     /* right half: device switched in the last few seconds - show which */
+    uint8_t conn_switched;  /* right half: enum corne_conn_switch, for a few seconds after a switch */
     bool blink_on;          /* right half: blink phase while pairing */
 };
 

@@ -104,7 +104,7 @@ static K_WORK_DELAYABLE_DEFINE(stale_work, stale_cb);
 
 static void switch_end_cb(struct k_work *work) {
     k_mutex_lock(&state_lock, K_FOREVER);
-    state.conn_switched = false;
+    state.conn_switched = CORNE_SWITCH_NONE;
     k_mutex_unlock(&state_lock);
     request_redraw();
 }
@@ -127,15 +127,22 @@ void corne_oled_set_remote_conn(uint32_t packed) {
     LOG_DBG("connection state from the left half: 0x%04x", packed);
     k_mutex_lock(&state_lock, K_FOREVER);
     bool changed = state.conn != packed;
-    /* a different device (transport or profile) than last time: show which for a few seconds */
-    uint32_t which = CORNE_CONN_TRANSPORT(packed) | (CORNE_CONN_PROFILE(packed) << 4);
-    uint32_t was = CORNE_CONN_TRANSPORT(last_valid_conn) | (CORNE_CONN_PROFILE(last_valid_conn) << 4);
-    bool switched = (packed & CORNE_CONN_VALID) && which != was;
+    /* a different profile or output than last time: show which for a few seconds */
+    uint8_t switched = CORNE_SWITCH_NONE;
+    if ((packed & CORNE_CONN_VALID) && (last_valid_conn & CORNE_CONN_VALID)) {
+        if (CORNE_CONN_PROFILE(packed) != CORNE_CONN_PROFILE(last_valid_conn)) {
+            switched = CORNE_SWITCH_PROFILE;
+        } else if (CORNE_CONN_TRANSPORT(packed) != CORNE_CONN_TRANSPORT(last_valid_conn)) {
+            switched = CORNE_SWITCH_OUTPUT;
+        }
+    } else if (packed & CORNE_CONN_VALID) {
+        switched = CORNE_SWITCH_OUTPUT; /* first news after start-up / reconnect: show where we type */
+    }
     if (packed & CORNE_CONN_VALID) {
         last_valid_conn = packed;
     }
     if (switched) {
-        state.conn_switched = true;
+        state.conn_switched = switched;
     }
     state.conn = packed;
     k_mutex_unlock(&state_lock);

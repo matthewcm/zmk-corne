@@ -3,7 +3,7 @@
 
 Left to right: left half on QWERTY, Symbol, Number, Function (charging), Nav, Media, Mouse;
 right half connected (art), just switched to BT2, pairing BT3 (flash on, flash off), BT2 paired but not
-connected (X), just switched to USB (charging), unknown (no news from the left half).
+connected (X), BT next to BT4 while typing over USB, just switched to USB, unknown (no news from the left).
 """
 import struct
 import subprocess
